@@ -259,3 +259,19 @@ button{cursor:pointer}
 .hchk .check.on{opacity:1;filter:none;box-shadow:0 0 0 2px var(--accent)}
 .nh{font-size:13px;font-weight:600;margin:4px 2px}
 .tpill{min-width:0;max-width:62vw}.tpill .tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ask{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;box-shadow:var(--shadow)}
+.ask .t{font-weight:600;font-size:16px}
+.ask .why{color:var(--accent);font-size:14px;margin-top:3px}
+.ask.pending{border-color:var(--accent);background:linear-gradient(var(--card),var(--card)) padding-box,var(--accent-soft)}
+.ask.done .t{text-decoration:line-through;opacity:.6}
+.dface{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none}
+.thx-in{display:flex;align-items:center;gap:12px;text-align:start;background:linear-gradient(135deg,var(--accent),#ff6b8a);color:#fff;border:0;animation:thxpulse 2.4s ease-in-out infinite}
+.thx-in .muted{color:#ffe3ea}.thx-in .pt{flex:1;display:flex;flex-direction:column;gap:2px}.thx-in .pn{background:#fff;color:var(--accent)}
+.thx-env{font-size:34px}
+@keyframes thxpulse{50%{transform:scale(1.02);box-shadow:0 10px 30px rgba(200,16,46,.35)}}
+@media (prefers-reduced-motion:reduce){.thx-in{animation:none}}
+.thx-nudge{display:flex;align-items:center;gap:12px;text-align:start;border:1.5px dashed var(--accent)}
+.thx-nudge .pt{flex:1;display:flex;flex-direction:column;gap:2px}.thx-nudge .pi{font-size:26px}
+.thx-card{text-align:center;padding:8px 4px 4px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.thx-card img{width:140px}
+.thx-text{font-size:22px;font-weight:700;line-height:1.6;color:var(--accent);padding:6px 10px}

@@ -273,8 +273,12 @@ function home() {
   }
   if (o) { const sk = daysToWd(wdOf(st, 'sessDay', 0)), ow = wdOf(st, 'outDay', 5), nT = all('topic').filter(x => x.data.sess >= sessDate() && !x.data.d).length;
     parts.push(`<button class="card playbtn" data-go2="us:sunday"><span class="pi">🗣️</span><span class="pt"><b>${esc(sessName())} · ${relDay(sk)}</b><span class="muted">${T("{0} مواضيع مقيدين", nT)}${ow >= 0 ? ` · 🚶 ${T("الخرجة")} ${relDay(daysToWd(ow))}` : ''}</span></span><span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`); }
-  const jf = o ? jarFor(v).filter(x => !x.data.drawn).length : 0;
-  if (jf) parts.push(`<button class="card playbtn" data-go2="us:jar"><span class="pi">🫙</span><span class="pt"><b>${T("جرة الشكر")}</b><span class="muted">${T(g(o, "{0} خلا ليك {1} ورقات، جبد وحدة", "{0} خلات ليك {1} ورقات، جبد وحدة"), esc(nm(o)), jf)}</span></span><span class="pn num">${jf}</span><span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`);
+  if (o) {
+    const fresh = jarFor(v).filter(x => !x.data.drawn);
+    if (fresh.length) parts.splice(1, 0, `<button class="card thx-in" data-act="draw"><span class="thx-env">💌</span><span class="pt"><b>${T(g(o, "{0} بغا يقولك شي حاجة", "{0} بغات تقولك شي حاجة"), esc(nm(o)))}</b><span class="muted">${T("ضغط باش تحلها")}</span></span>${fresh.length > 1 ? `<span class="pn num">${fresh.length}</span>` : ''}</button>`);
+    const did = partnerDidToday();
+    if (!thankedToday()) parts.splice(fresh.length ? 3 : 2, 0, `<button class="card thx-nudge" data-act="addthank"><span class="pi">🙏</span><span class="pt"><b>${did.length ? T(g(o, "{0} دار اليوم: {1}", "{0} دارت اليوم: {1}"), esc(nm(o)), esc(T(did[0]))) : T(g(o, "ما شكرتيهش اليوم", "ما شكرتيهاش اليوم"))}</b><span class="muted">${did.length ? T(g(o, "شكرو دابا ❤", "شكرها دابا ❤")) : T(g(o, "قول ليه شي كلمة زوينة", "قول ليها شي كلمة زوينة"))}</span></span><span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`);
+  }
   const mt = o ? myTasks() : [];
   if (mt.length) parts.push(`<button class="card playbtn" data-go2="rem:tasks"><span class="pi">✅</span><span class="pt"><b>${T("عندك {0} مهام", mt.length)}</b><span class="muted">${esc(mt.slice(0, 2).map(x => x.data.t).join('، '))}</span></span><span class="pn num">${mt.length}</span><span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`);
   const wm = weekMemory();
@@ -348,6 +352,17 @@ function sundayScr() {
 // ---------- jar of thanks: write small thank-yous, the partner draws them one by one ----------
 const THANK_IDEAS = ['شكرا على القهوة ديال الصباح', 'شكرا حيت سمعتيني', 'شكرا على الصبر ديالك', 'شكرا على العشا', 'شكرا حيت ضحكتيني', 'شكرا حيت كتعاوني'];
 const jarFor = u => all('thank').filter(x => x.data.to === u);
+const isToday = at => at && new Date(at).toDateString() === new Date().toDateString();
+const thankedToday = () => all('thank').some(x => x.owner === ME() && isToday(x.data.at));
+function partnerDidToday() {
+  const o = PARTNER(); if (!o) return [];
+  const deeds = all('deed').filter(x => x.owner === o && isToday(x.data.at)).map(x => x.data.t);
+  const tasks = all('tdone').filter(x => x.owner === o && isToday(x.updated_at)).map(x => { const t = get(x.data.ref); return t && t.data.t; }).filter(Boolean);
+  return [...deeds, ...tasks];
+}
+function showThanks(x) {
+  sheet(`<div class="thx-card"><img src="${IMG.us}" alt=""><div class="muted">${T("من عند {0}", esc(nm(x.owner)))}</div><div class="thx-text">“${esc(x.data.t)}”</div><div class="muted">${fmtDate(new Date(x.data.at || Date.now()).toISOString().slice(0, 10))}</div></div>`, null);
+}
 function jarScr() {
   const v = ME(), o = PARTNER(); if (!o) return pairWaiting();
   const mine = jarFor(v), fresh = mine.filter(x => !x.data.drawn), cur = S.drawn && get(S.drawn);
@@ -361,19 +376,23 @@ function jarScr() {
 }
 function addThank() {
   const v = ME(), o = PARTNER();
-  const bg = sheet(`<h2>🫙 ${T("شكر ل{0}", esc(nm(o)))}</h2><label>${T("على شنو بغيتي تشكر؟")}<textarea id="f-th" name="t" rows="3" required></textarea></label>
+  const bg = sheet(`<h2>🫙 ${T("شكر ل{0}", esc(nm(o)))}</h2>${partnerDidToday().length ? `<p class="muted" style="margin:0">${T(g(o, "{0} دار اليوم: {1}", "{0} دارت اليوم: {1}"), esc(nm(o)), esc(partnerDidToday().map(t => T(t)).join('، ')))}</p>` : ''}<label>${T("على شنو بغيتي تشكر؟")}<textarea id="f-th" name="t" rows="3" required></textarea></label>
     <div class="chips">${THANK_IDEAS.map(t => `<button type="button" class="chip" data-fill="${esc(T(t))}">${T(t)}</button>`).join('')}</div>`,
-    f => { put('thank', { t: f.t.trim(), to: o, at: Date.now(), drawn: false }); notifyPartner(() => `🫙 ${T(g(v, "{0} زاد ورقة فجرة الشكر ديالك", "{0} زادت ورقة فجرة الشكر ديالك"), nm(v))}`); toast(T("تزادت فالجرة ديال {0}", nm(o))); });
+    f => { put('thank', { t: f.t.trim(), to: o, at: Date.now(), drawn: false }); notifyPartner(() => `💌 ${T(g(v, "{0} بغا يقولك شي حاجة", "{0} بغات تقولك شي حاجة"), nm(v))}`); toast(T("تزادت فالجرة ديال {0}", nm(o))); });
   bg.addEventListener('click', e => { const c = e.target.closest('[data-fill]'); if (c) bg.querySelector('#f-th').value = c.dataset.fill; });
 }
 function addTopic(t) { put('topic', { t, sess: sessDate(), d: false }); const v = ME(); notifyPartner(() => `🗣️ ${T(g(v, "{0} زاد موضوع ل{1}: {2}", "{0} زادت موضوع ل{1}: {2}"), nm(v), sessName(), T(t))}`); }
 // ---------- نديرو: tasks for each other, shared habits, agreements ----------
-const TASK_IDEAS = ['خوي الزبل', 'شري الخبز', 'غسل الماعن', 'جمع البيت', 'خلص الضو والما', 'شري الخضرة', 'نشر الصابون', 'عيط لماماك', 'جيب الدوا', 'صايب العشا'];
+const TASK_IDEAS = ['تخرج الزبل', 'تشري الخبز', 'تغسل الماعن', 'تجمع البيت', 'تخلص الضو والما', 'تشري الخضرة', 'تنشر الصابون', 'تعيط لماماك', 'تجيب الدوا', 'تصايب العشا'];
+const TASK_IDEAS_F = ['تخرجي الزبل', 'تشري الخبز', 'تغسلي الماعن', 'تجمعي البيت', 'تخلصي الضو والما', 'تشري الخضرة', 'تنشري الصابون', 'تعيطي لماماك', 'تجيبي الدوا', 'تصايبي العشا'];
 const HABIT_IDEAS = [['🕌', 'نصليو مع بعض'], ['🚶', 'نتمشاو 30 دقيقة'], ['📖', 'نقراو حزب'], ['📵', 'العشا بلا تيليفون'], ['💬', 'نحكيو كيف داز النهار'], ['💧', 'نشربو 8 كيسان ديال الما'], ['🤲', 'أذكار الصباح والمساء'], ['😴', 'نناعسو بكري']];
 const DEAL_IDEAS = ['ما نناعسوش زعفانين', 'خرجة وحدة فالسيمانة على الأقل', 'إلا تقلقنا نتسناو 10 دقايق قبل ما نهضرو', 'نقولو شكرا حتى على الحوايج الصغار', 'ما نحكيوش مشاكلنا لحتى واحد', 'نهار فالسيمانة بلا مصاريف زايدة', 'كل واحد كيعاون فالبيت'];
-const TREP = { once: 'مرة وحدة', day: 'كل نهار', week: 'كل سيمانة' };
+const TREP = { once: 'مرة وحدة', day: 'كل نهار', week: 'كل سيمانة', month: 'كل شهر' };
+const WHY_IDEAS = ['باش نحس براسي مرتاحة', 'باش نحس باللي ماشي بوحدي', 'باش نحس باللي التعب ديالي ماشي ضايع', 'باش يبقى عندي الوقت ليك', 'حيت كتفرحني بزاف'];
+const DEED_IDEAS = ['خرجت الزبل', 'غسلت الماعن', 'جمعت البيت', 'طيبت العشا', 'شريت الخضرة', 'نشرت الصابون', 'صايبت القهوة'];
+const taskOk = x => x.data.ok !== false;
 const weekNo = (d = today()) => Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 + 3) / 7);
-const periodKey = (rep, d = today()) => rep === 'day' ? isoDay(d) : rep === 'week' ? 'w' + weekNo(d) : 'x';
+const periodKey = (rep, d = today()) => rep === 'day' ? isoDay(d) : rep === 'week' ? 'w' + weekNo(d) : rep === 'month' ? 'm' + isoDay(d).slice(0, 7) : 'x';
 const taskDone = x => get(`td:${x.id}:${periodKey(x.data.rep)}`);
 const habitDone = (h, u, d) => !!get(`hd:${h.id}:${u}:${periodKey(h.data.rep, d)}`);
 function habitStreak(h) {
@@ -382,7 +401,8 @@ function habitStreak(h) {
   while (n < 400 && both(d)) { n++; d = new Date(d.getTime() - step * 864e5); }
   return n;
 }
-const myTasks = () => all('task').filter(x => (x.data.who === ME() || x.data.who === 'both') && !taskDone(x));
+const myTasks = () => all('task').filter(x => (x.data.who === ME() || x.data.who === 'both') && (!taskOk(x) || !taskDone(x)));
+const askText = x => x.data.why ? `${T(x.data.t)}، ${T(x.data.why)}` : T(x.data.t);
 function todoScr() {
   const tab = S.remTab || 'tasks', v = ME(), o = PARTNER();
   const segs = [['tasks', 'المهام'], ['habits', 'العادات'], ['deals', 'اتفاقاتنا'], ['rem', 'التذكيرات']];
@@ -390,17 +410,24 @@ function todoScr() {
   if (tab === 'rem') return head + remindersScr();
   if (!o) return head + pairWaiting();
   if (tab === 'tasks') {
-    const ts = all('task'), row = x => { const dn = taskDone(x), mine = x.data.who === v || x.data.who === 'both', who = x.data.who === 'both' ? T("بجوج") : nm(x.data.who);
-      return `<div class="item ${dn ? 'done' : ''}">${mine ? `<button class="check ${dn ? 'on' : ''}" data-task="${x.id}" aria-label="${T("تم")}">${dn ? '✓' : ''}</button>` : `<span class="check ${dn ? 'on' : ''}" style="opacity:.6">${dn ? '✓' : '…'}</span>`}
-        <div class="body"><div class="t">${esc(x.data.t)}</div><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">${x.data.who === 'both' ? `<span class="pill">${T("بجوج")}</span>` : ''}<span class="pill ok">${T(TREP[x.data.rep] || TREP.once)}</span>${x.data.date && x.data.rep === 'once' ? `<span class="pill gold">${relDay(daysUntil(x.data.date))}</span>` : ''}${dn ? `<span class="pill">${T("دارها {0}", esc(nm(dn.owner)))}</span>` : x.owner !== v ? `<span class="pill ${fem(x.owner) ? 'her' : ''}">${T(g(x.owner, "طلبها {0}", "طلباتها {0}"), esc(nm(x.owner)))}</span>` : ''}</div></div>
-        <button class="del" data-del="${x.id}" aria-label="${T("مسح")}">✕</button></div>`; };
-    const sort = arr => arr.sort((a, b) => !!taskDone(a) - !!taskDone(b) || String(a.data.date || '').localeCompare(String(b.data.date || '')));
-    const forMe = sort(ts.filter(x => x.data.who === v)), forO = sort(ts.filter(x => x.data.who === o)), both = sort(ts.filter(x => x.data.who === 'both'));
-    const block = (title, arr, empty) => `<div class="muted nh" style="margin-top:6px">${title}</div><div class="list">${arr.length ? arr.map(row).join('') : `<p class="muted" style="margin:0">${empty}</p>`}</div>`;
-    return head + `<p class="muted" style="margin:0">${T(g(o, "ملي كتسالي شي حاجة علمها ✓، و{0} كيوصلو إشعار.", "ملي كتسالي شي حاجة علمها ✓، و{0} كيوصلها إشعار."), esc(nm(o)))}</p>`
+    const ts = all('task'), sort = arr => arr.sort((a, b) => !!taskDone(a) - !!taskDone(b) || (b.updated_at || 0) - (a.updated_at || 0));
+    const card = x => { const dn = taskOk(x) && taskDone(x), forMe = x.data.who === v || x.data.who === 'both', by = x.owner, ok = taskOk(x);
+      const lead = by === v ? (x.data.who === 'both' ? T("محتاجين بجوج:") : T(g(o, "محتاجك:", "محتاجاك:"))) : T(g(by, "{0} محتاجك:", "{0} محتاجاك:"), esc(nm(by)));
+      return `<div class="ask ${dn ? 'done' : ''} ${!ok ? 'pending' : ''}">
+        <div class="row" style="gap:10px;align-items:flex-start">${ok && forMe ? `<button class="check ${dn ? 'on' : ''}" data-task="${x.id}" aria-label="${T("تم")}">${dn ? '✓' : ''}</button>` : `<span class="check ${dn ? 'on' : ''}" style="opacity:.6">${dn ? '✓' : ok ? '' : '⏳'}</span>`}
+        <div class="body" style="flex:1;min-width:0"><div class="muted" style="font-size:12.5px">${lead}</div><div class="t">${esc(T(x.data.t))}</div>${x.data.why ? `<div class="why">❤ ${esc(T(x.data.why))}</div>` : ''}
+        <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><span class="pill ok">${T(TREP[x.data.rep] || TREP.once)}${x.data.rep !== 'once' && x.data.time ? ' · ' + esc(x.data.time) : ''}</span>${dn ? `<span class="pill">${T("دارها {0}", esc(nm(dn.owner)))}</span>` : ''}${!ok && by === v ? `<span class="pill gold">${T("كنتسناو {0} يقبل", esc(nm(o)))}</span>` : ''}</div>
+        ${!ok && by !== v ? `<div class="row" style="gap:8px;margin-top:10px"><button class="btn" style="padding:7px 14px;font-size:13px" data-taskok="${x.id}">${T("قبلت ❤")}</button><button class="btn ghost" style="padding:7px 12px;font-size:13px" data-tasktalk="${x.id}">🗣️ ${T("نهضرو عليها")}</button></div>` : ''}</div>
+        <button class="del" data-del="${x.id}" aria-label="${T("مسح")}">✕</button></div></div>`; };
+    const pend = sort(ts.filter(x => !taskOk(x) && x.owner !== v)), forMe = sort(ts.filter(x => taskOk(x) && (x.data.who === v || x.data.who === 'both'))), forO = sort(ts.filter(x => x.data.who === o && (taskOk(x) || x.owner === v)));
+    const deeds = all('deed').filter(x => Date.now() - (x.data.at || 0) < 14 * 864e5).sort((a, b) => (b.data.at || 0) - (a.data.at || 0));
+    const block = (title, arr, empty) => `<div class="muted nh" style="margin-top:6px">${title}</div><div class="list">${arr.length ? arr.map(card).join('') : `<p class="muted" style="margin:0">${empty}</p>`}</div>`;
+    return head + (pend.length ? block(`💌 ${T("طلبات جداد")}`, pend, '') : '')
       + block(T(g(o, "اللي محتاجك {0} دير", "اللي محتاجاك {0} دير"), esc(nm(o))), forMe, T("ما عندك والو دابا 👌"))
-      + block(T("اللي محتاج من {0}", esc(nm(o))), forO, T("ضغط + باش تطلب شي حاجة"))
-      + (both.length ? block(T("علينا بجوج"), both, '') : '');
+      + block(T("اللي محتاج من {0}", esc(nm(o))), forO, T("ضغط + وكتب ليها/ليه شنو محتاج وعلاش"))
+      + `<div class="muted nh" style="margin-top:6px">💪 ${T("درنا لبعضياتنا")}</div>
+      <button class="btn ghost full" data-act="deed">💪 ${T("درت شي حاجة بلا ما تطلبها")}</button>
+      <div class="list">${deeds.map(x => `<div class="item"><img class="dface" src="${face(x.owner)}" alt=""><div class="body"><div class="t">${esc(T(x.data.t))}</div><div class="muted" style="font-size:12.5px">${esc(nm(x.owner))} · ${relDay(daysUntil(new Date(x.data.at).toISOString().slice(0, 10)))}</div></div>${x.owner !== v ? `<button class="iconb ${x.data.loved ? 'on' : ''}" data-deedlove="${x.id}" aria-label="❤">${x.data.loved ? '❤️' : '🤍'}</button>` : x.data.loved ? '<span>❤️</span>' : ''}</div>`).join('')}</div>`;
   }
   if (tab === 'habits') {
     const hs = all('habit');
@@ -421,14 +448,17 @@ function todoScr() {
 function addTodo() {
   const v = ME(), o = PARTNER(), tab = S.remTab || 'tasks';
   if (tab === 'tasks') {
-    const bg = sheet(`<h2>${T("مهمة جديدة")}</h2>
-      <label>${T("شنو خاص يتدار؟")}<input id="f-tt" name="t" required></label>
-      <div class="chips" style="margin-top:-4px">${TASK_IDEAS.map(t => `<button type="button" class="chip" data-fill="${esc(T(t))}">${T(t)}</button>`).join('')}</div>
-      <label>${T("شكون غادي يديرها؟")}<select name="who"><option value="${o}">${esc(nm(o))}</option><option value="${v}">${T("أنا")}</option><option value="both">${T("بجوج")}</option></select></label>
-      <div class="grid2"><label>${T("التكرار")}<select name="rep">${Object.entries(TREP).map(([k, l]) => `<option value="${k}">${T(l)}</option>`).join('')}</select></label><label>${T("قبل من (اختياري)")}<input name="date" type="date"></label></div>`,
-      f => { put('task', { t: f.t, who: f.who, rep: f.rep, date: f.date || '' });
-        if (f.who !== v) { notifyPartner(() => `📝 ${T(g(v, "{0} طلب منك: {1}", "{0} طلبات منك: {1}"), nm(v), f.t)}`); toast(T("وصل إشعار ل{0}", nm(o))); } });
-    bg.addEventListener('click', e => { const c = e.target.closest('[data-fill]'); if (c) bg.querySelector('#f-tt').value = c.dataset.fill; });
+    const bg = sheet(`<h2>💌 ${T("طلب بحب")}</h2>
+      <label>${T("شكون؟")}<select name="who"><option value="${o}">${esc(nm(o))}</option><option value="both">${T("بجوج")}</option></select></label>
+      <label>${T("شنو محتاج؟")}<input id="f-tt" name="t" required placeholder="${T(g(o, "مثلا: تخرج الزبل", "مثلا: تخرجي الزبل"))}"></label>
+      <div class="chips" style="margin-top:-4px">${(fem(o) ? TASK_IDEAS_F : TASK_IDEAS).map(t => `<button type="button" class="chip" data-fill="${esc(T(t))}" data-to="f-tt">${T(t)}</button>`).join('')}</div>
+      <label>${T("علاش؟ كيفاش كتحس ملي كيتدار")}<input id="f-tw" name="why" placeholder="${T("باش نحس براسي مرتاحة")}"></label>
+      <div class="chips" style="margin-top:-4px">${WHY_IDEAS.map(t => `<button type="button" class="chip" data-fill="${esc(T(t))}" data-to="f-tw">${T(t)}</button>`).join('')}</div>
+      <div class="grid2"><label>${T("شحال من مرة")}<select name="rep">${Object.entries(TREP).map(([k, l]) => `<option value="${k}" ${k === 'day' ? 'selected' : ''}>${T(l)}</option>`).join('')}</select></label><label>${T("وقت التذكير")}<input name="time" type="time" value="19:00"></label></div>
+      <p class="muted" style="margin:0;font-size:13px">${T(g(o, "{0} خاصو يقبل الطلب، ومن بعد كيولي تذكير ليه.", "{0} خاصها تقبل الطلب، ومن بعد كيولي تذكير ليها."), esc(nm(o)))}</p>`,
+      f => { put('task', { t: f.t.trim(), why: (f.why || '').trim(), who: f.who, rep: f.rep, time: f.time || '19:00', wd: today().getDay(), md: today().getDate(), ok: false });
+        notifyPartner(() => `💌 ${T(g(v, "{0} محتاجك: {1}", "{0} محتاجاك: {1}"), nm(v), f.why ? `${f.t}، ${f.why}` : f.t)}`); toast(T("وصل إشعار ل{0}", nm(o))); });
+    bg.addEventListener('click', e => { const c = e.target.closest('[data-fill]'); if (c) bg.querySelector('#' + (c.dataset.to || 'f-tt')).value = c.dataset.fill; });
     return;
   }
   if (tab === 'habits') return sheet(`<h2>${T("عادة جديدة")}</h2><div class="grid2" style="grid-template-columns:80px 1fr"><label>${T("إيموجي")}<input name="ic" value="⭐" maxlength="4"></label><label>${T("العادة")}<input name="t" required></label></div>
@@ -817,12 +847,18 @@ document.addEventListener('click', async e => {
   else if (d.got) { const [k, id] = d.got.split('|'); if (k === 'w') { const bid = 'bought:' + id; if (get(bid)) del(bid); else put('bought', { ref: id }, { id: bid, private: true }); } else { const s = get(id); put('secret', { got: !s.data.got }, { id }); } toast(T(g(o, "مخبية، {0} ما غادي يعرف والو", "مخبية، {0} ما غادي تعرف والو"), nm(o))); }
   else if (d.rtab) { S.remTab = d.rtab; }
   else if (d.addtopic) { addTopic(d.addtopic); }
+  else if (d.taskok) { const x = get(d.taskok); if (!x) return; put('task', { ok: true }, { id: x.id }); notifyPartner(() => `❤ ${T(g(v, "{0} قبل: {1}", "{0} قبلات: {1}"), nm(v), x.data.t)}`); toast(T("وصل إشعار ل{0}", nm(o))); }
+  else if (d.tasktalk) { const x = get(d.tasktalk); if (!x) return; addTopic(askText(x)); toast(T("تزادت لـ{0}", sessName())); }
+  else if (d.act === 'deed') { const bg = sheet(`<h2>💪 ${T("شنو درتي؟")}</h2><label>${T("الحاجة")}<input id="f-dd" name="t" required></label><div class="chips">${DEED_IDEAS.map(t => `<button type="button" class="chip" data-fill="${esc(T(t))}">${T(t)}</button>`).join('')}</div>`,
+      f => { put('deed', { t: f.t.trim(), at: Date.now() }); notifyPartner(() => `💪 ${T("{0}: {1} ❤", nm(v), f.t.trim())}`); toast(T("وصل إشعار ل{0}", nm(o))); });
+    bg.addEventListener('click', e => { const c = e.target.closest('[data-fill]'); if (c) bg.querySelector('#f-dd').value = c.dataset.fill; }); return; }
+  else if (d.deedlove) { const x = get(d.deedlove); if (!x) return; put('deed', { loved: !x.data.loved }, { id: x.id }); if (!x.data.loved) notifyPartner(() => `❤️ ${T(g(v, "{0} عجبو: {1}", "{0} عجبها: {1}"), nm(v), x.data.t)}`); }
   else if (d.act === 'addthank') { addThank(); return; }
-  else if (d.act === 'draw' || d.act === 'drawold') { const pool = jarFor(v).filter(x => d.act === 'draw' ? !x.data.drawn : x.data.drawn); if (!pool.length) return; const x = pool[Math.floor(Math.random() * pool.length)]; S.drawn = x.id; if (!x.data.drawn) { put('thank', { drawn: true }, { id: x.id }); notifyPartner(() => `💌 ${T(g(v, "{0} جبد ورقة من جرة الشكر", "{0} جبدات ورقة من جرة الشكر"), nm(v))}`); } }
+  else if (d.act === 'draw' || d.act === 'drawold') { const pool = jarFor(v).filter(x => d.act === 'draw' ? !x.data.drawn : x.data.drawn); if (!pool.length) return; const x = d.act === 'draw' ? pool.sort((a, b) => (a.data.at || 0) - (b.data.at || 0))[0] : pool[Math.floor(Math.random() * pool.length)]; S.drawn = x.id; if (!x.data.drawn) { put('thank', { drawn: true }, { id: x.id }); notifyPartner(() => `💌 ${T(g(v, "{0} قرا الشكر ديالك", "{0} قرات الشكر ديالك"), nm(v))}`); } render(); showThanks(x); return; }
   else if (d.topic) { const x = get(d.topic); put('topic', { d: !x.data.d }, { id: x.id }); }
   else if (d.go2) { const [gt, gs] = d.go2.split(':'); S.pick = null; S.tab = gt; if (gt === 'us') S.usSec = gs; else if (gs) S.remTab = gs; scrollTo(0, 0); }
   else if (d.task) { const x = get(d.task); if (!x) return; const id = `td:${x.id}:${periodKey(x.data.rep)}`;
-    if (get(id)) del(id); else { put('tdone', { ref: x.id }, { id }); notifyPartner(() => `✅ ${T(g(v, "{0} دار: {1}", "{0} دارت: {1}"), nm(v), x.data.t)}`); toast(T("وصل إشعار ل{0}", nm(o))); } }
+    if (get(id)) del(id); else { put('tdone', { ref: x.id }, { id }); notifyPartner(() => `✅ ${T(g(v, "{0} دار: {1}", "{0} دارت: {1}"), nm(v), x.data.t)}${x.data.why ? ' ❤' : ''}`); toast(T("وصل إشعار ل{0}", nm(o))); } }
   else if (d.habit) { const h = get(d.habit); if (!h) return; const id = `hd:${h.id}:${v}:${periodKey(h.data.rep)}`;
     if (get(id)) del(id); else { put('hdone', { ref: h.id }, { id }); const bothDone = habitDone(h, o); notifyPartner(() => bothDone ? `🔥 ${T("درتوها بجوج: {0}", T(h.data.t))}` : `${h.data.ic || '⭐'} ${T(g(v, "{0} دار: {1}", "{0} دارت: {1}"), nm(v), T(h.data.t))}`); if (bothDone) toast('🔥 ' + T("درتوها بجوج!")); } }
   else if (d.addhabit) { const [ic, t] = d.addhabit.split('|'); addHabit(ic, t); }
