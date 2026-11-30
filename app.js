@@ -244,7 +244,7 @@ function togetherText(st) {
   const cs = counters(st);
   if (!cs.length) return T("زيد التاريخ ديالكم");
   const c = cs[cs.length - 1];
-  return durText(c[1], st.fmt === 'y' ? 'y' : 'ym');
+  return durText(c[1], 'y');   // short: only the biggest unit, details in the pop-up
 }
 const togetherIcon = st => { const cs = counters(st); return cs.length ? cs[cs.length - 1][2] : '❤️'; };
 // centered pop-up card with a big emoji pattern behind it
