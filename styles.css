@@ -312,3 +312,12 @@ button{cursor:pointer}
 @keyframes popfade{from{opacity:0}to{opacity:1}}
 @keyframes popbeat{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
 @media (prefers-reduced-motion:reduce){.pop,.pop-bg,.pop-big{animation:none}}
+/* pets */
+.pet-img{width:84px;height:84px;object-fit:contain;flex:none;filter:drop-shadow(0 8px 12px rgba(0,0,0,.15))}
+.pet-emo{width:72px;height:72px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;font-size:38px;flex:none}
+.pc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.pc{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:16px;border:1.5px dashed var(--line);background:var(--paper);color:var(--ink);font:inherit}
+.pc .pc-ic{font-size:24px}.pc .pc-l{font-size:13.5px;font-weight:600}.pc .pc-by{font-size:11.5px;color:var(--muted)}
+.pc.on{border:1.5px solid var(--ok,#2a9d63);background:color-mix(in srgb,var(--ok,#2a9d63) 12%,var(--card))}
+.pc.on .pc-ic{filter:none}.pc:not(.on) .pc-ic{filter:grayscale(.3)}
+label.chip input{display:none}
