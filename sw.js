@@ -1,6 +1,6 @@
 // App shell cache + push notifications. Bump VERSION on every release so phones pick up the update.
 // User data is not in this cache (it lives in localStorage + Supabase), so updates never erase it.
-const VERSION = 'hna-v5';
+const VERSION = 'hna-v6';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'i18n.js', 'vendor/supabase.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'img/him.webp', 'img/her.webp', 'img/him-face.webp', 'img/her-face.webp', 'img/us.webp'];
 
 self.addEventListener('install', e => {
@@ -20,7 +20,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data.json(); } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'حْنا', {
+  e.waitUntil(self.registration.showNotification(d.title || 'Your Love', {
     body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: d.tag, data: { open: d.open || './' }
   }));
 });

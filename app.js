@@ -502,7 +502,7 @@ function render() {
   fab.hidden = S.tab === 'home' || (S.tab === 'us' && !['plan', 'money'].includes(S.usSec)) || (S.tab === 'gift' && !PARTNER());
 }
 function gateScreen() {
-  if (!S.user) return `<div class="gate">${langSeg()}<img class="hero-img" src="${IMG.us}" alt=""><span class="brand">حْنا</span><p class="muted">${T("التطبيق الخاص بيكم بجوج: الأيام، التذكيرات، الهدايا، الذكريات...")}</p>
+  if (!S.user) return `<div class="gate">${langSeg()}<img class="hero-img" src="${IMG.us}" alt=""><span class="brand">Your Love</span><p class="muted">${T("التطبيق الخاص بيكم بجوج: الأيام، التذكيرات، الهدايا، الذكريات...")}</p>
     <button class="gbtn" data-act="signin">${GLOGO} ${T("دخل بحساب Google")}</button>${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}</div>`;
   return `<div class="gate"><img class="hero-img" src="${IMG.us}" alt="" style="width:140px"><p>${T("مرحبا! شكون نتا/نتي؟")}</p>
    <div class="card"><label>${T("السمية ديالك")}<input id="g-name" value="${esc((S.user.user_metadata || {}).full_name ? S.user.user_metadata.full_name.split(' ')[0] : '')}"></label>
@@ -778,7 +778,7 @@ async function pair(kind) {
     if (error) { S.err = /not found/.test(error.message) ? T("الكود ما كاينش، تأكد منو") : /full/.test(error.message) ? T("هاد الكود عندو جوج ديجا") : error.message; return; }
   }
   await afterLogin();
-  if (kind === 'join') notifyPartner(() => '🎉 ' + T(gender === 'f' ? "{0} دخلات لحْنا" : "{0} دخل لحْنا", name));
+  if (kind === 'join') notifyPartner(() => '🎉 ' + T(gender === 'f' ? "{0} دخلات لـ Your Love" : "{0} دخل لـ Your Love", name));
 }
 const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 async function checkPush() {
