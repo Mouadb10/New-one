@@ -247,3 +247,5 @@ button{cursor:pointer}
 .seg.lang button{font-family:inherit}
 .gate .seg.lang{align-self:stretch;margin-bottom:8px}
 [dir=ltr] .lovenote,[dir=ltr] h1,[dir=ltr] h2{letter-spacing:-.2px}
+
+.tpill .tt{transition:opacity .25s}.tpill.fade .tt{opacity:0}

@@ -30,7 +30,10 @@ const hm = () => new Date().toTimeString().slice(0, 5);
 const fmtDate = (s, year) => s ? dayStart(s).toLocaleDateString(LOC(), year ? { day: 'numeric', month: 'long', year: 'numeric' } : { day: 'numeric', month: 'long' }) : '—';
 const relDay = n => n === 0 ? T("اليوم") : n === 1 ? T("غدا") : n < 0 ? T("فات ب {0} يام", -n) : T("بقا {0} يام", n);
 function nextYearly(s) { if (!s) return null; const d = dayStart(s), t = today(); let n = new Date(t.getFullYear(), d.getMonth(), d.getDate()); if (n < t) n.setFullYear(n.getFullYear() + 1); return Math.round((n - t) / 864e5); }
+const isYr = s => /^\d{4}$/.test(s || '');
+const fullDate = s => s && !isYr(s) ? s : '';
 function since(s) {
+  if (isYr(s)) return { y: today().getFullYear() - +s, m: 0, d: 0, total: 0, yo: 1 };
   const a = dayStart(s), t = today();
   let y = t.getFullYear() - a.getFullYear(), m = t.getMonth() - a.getMonth(), d = t.getDate() - a.getDate();
   if (d < 0) { m--; d += new Date(t.getFullYear(), t.getMonth(), 0).getDate(); }
@@ -150,7 +153,7 @@ function seedDemo() {
   DB.members = [{ user_id: 'A', name: 'معاد', gender: 'm' }, { user_id: 'B', name: 'إيمان', gender: 'f' }];
   const add = (who, kind, data, opt = {}) => { const id = opt.id || kind + ':' + uuid(); DB.items[id] = { id, kind, owner: who, private: !!opt.private, data, deleted: false, updated_at: Date.now() }; };
   const t = n => { const d = today(); d.setDate(d.getDate() + n); return isoDay(d); };
-  add('A', 'settings', { start: '2023-06-15', wedding: '2024-08-02' }, { id: 'settings' });
+  add('A', 'settings', { start: '2020', khetba: '2023-06-15', wedding: '2024-08-02', fmt: 'ym' }, { id: 'settings' });
   add('A', 'profile', { bday: '1997-09-21', mood: 'فرحان', now: 'مشغول فالخدمة', nowAt: '14:20', note: 'ما تنساش تشربي الما 😄', adhkar: { sabah: true, masa: true } }, { id: 'profile:A' });
   add('B', 'profile', { bday: '1999-02-14', mood: 'مريض شوية', now: 'مشتاق ليك', nowAt: '15:05', note: 'صباح الخير، الله يعطيك الصحة فالخدمة اليوم ❤', adhkar: { sabah: true } }, { id: 'profile:B' });
   add('A', 'reminder', { t: 'عيد ميلاد ماما ديالها', date: t(5), time: '10:00', rep: 'year' });
@@ -210,14 +213,32 @@ const GLOGO = '<svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20
 const IMG = window.HNA_IMG || { him: 'img/him.webp', her: 'img/her.webp', himFace: 'img/him-face.webp', herFace: 'img/her-face.webp', us: 'img/us.webp' };
 const face = id => fem(id) ? IMG.herFace : IMG.himFace;
 const body = id => fem(id) ? IMG.her : IMG.him;
-function togetherText(st) {
-  if (!st.start) return T("زيد التاريخ ديالكم");
-  const s = since(st.start);
-  const yy = s.y > 1 && s.y < 11 ? T("{0} سنين", s.y) : T("{0} عام", s.y);
-  if (s.y) return s.m ? T("{0} و{1} شهر مع بعض", yy, s.m) : T("{0} مع بعض", yy);
-  if (s.m) return T("{0} شهر مع بعض", s.m);
-  return T("{0} نهار مع بعض", s.total);
+const plT = (n, one, few) => (LANG === 'en' ? n !== 1 : n > 1 && n < 11) ? T(few, n) : T(one, n);
+const yrsT = n => n === 2 ? T("عامين") : plT(n, "{0} عام", "{0} سنين"), mosT = n => n === 2 ? T("شهرين") : plT(n, "{0} شهر", "{0} شهور"), dysT = n => n === 2 ? T("يومين") : plT(n, "{0} يوم", "{0} يام");
+// how long since a date, as years / months / days depending on the chosen format
+function durText(date, fmt) {
+  const s = since(date), f = s.yo ? 'y' : (fmt || 'ym'), p = [];
+  if (s.y) p.push(yrsT(s.y));
+  if (s.m && (f !== 'y' || !s.y)) p.push(mosT(s.m));
+  if (s.d && (f === 'ymd' || (!s.y && !s.m))) p.push(dysT(s.d));
+  if (!p.length) return s.yo ? T("هاد العام") : T("اليوم");
+  return p.join(LANG === 'en' ? ', ' : ' و');
 }
+const counters = st => [[T("من التعارف"), st.start, '🤝'], [T("من الخطبة"), st.khetba, '💍'], [T("من الزواج"), st.wedding, '❤️']].filter(c => c[1]);
+function togetherText(st) {
+  const cs = counters(st);
+  if (!cs.length) return T("زيد التاريخ ديالكم");
+  const c = cs[(S.ci || 0) % cs.length];
+  return durText(c[1], st.fmt) + ' ' + c[0];
+}
+const togetherIcon = st => { const cs = counters(st); return cs.length ? cs[(S.ci || 0) % cs.length][2] : '❤️'; };
+// rotate the header counter every few seconds
+setInterval(() => {
+  const el = document.querySelector('.tpill'); if (!el) return;
+  const st = settings(); if (counters(st).length < 2) return;
+  el.classList.add('fade');
+  setTimeout(() => { S.ci = (S.ci || 0) + 1; el.innerHTML = `<span class="fl">${togetherIcon(st)}</span><span class="tt">${esc(togetherText(st))}</span>`; el.classList.remove('fade'); }, 250);
+}, 4500);
 // "sent!" card shown after sending something to the partner
 function sent(title, sub) {
   const o = PARTNER(), L = document.createElement('div');
@@ -248,9 +269,10 @@ function home() {
     const guessN = QUIZ.filter(q => get(`about:${q.id}:${o}`) && !get(`guess:${q.id}:${v}`)).length;
     if (aboutN || guessN) parts.push(`<button class="card playbtn" data-goplay="1"><span class="pi">🎯</span><span class="pt"><b>${T("نلعبو")}</b><span class="muted">${guessN ? T(g(o, "{0} جاوب على {1} أسئلة، خمن!", "{0} جاوبات على {1} أسئلة، خمن!"), esc(nm(o)), guessN) : T("عندك سؤال جديد على راسك")}</span></span>${guessN + aboutN ? `<span class="pn num">${guessN + aboutN}</span>` : ''}<span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`);
   }
-  if (!st.start) parts.push(`<div class="card glow row between"><span>${T("زيد التاريخ اللي تلاقيتو فيه باش يبان شحال وانتوما مع بعض")}</span><button class="btn" data-act="dates">${T("زيد")}</button></div>`);
+  if (!counters(st).length) parts.push(`<div class="card glow row between"><span>${T("زيد التاريخ اللي تلاقيتو فيه باش يبان شحال وانتوما مع بعض")}</span><button class="btn" data-act="dates">${T("زيد")}</button></div>`);
   const occ = [];
-  if (st.wedding) occ.push([T("ذكرى العرس"), nextYearly(st.wedding), fmtDate(st.wedding)]);
+  if (st.wedding) occ.push([T("ذكرى الزواج"), nextYearly(st.wedding), fmtDate(st.wedding)]);
+  else if (st.khetba) occ.push([T("ذكرى الخطبة"), nextYearly(st.khetba), fmtDate(st.khetba)]);
   if (o && po.bday) occ.push([T("عيد ميلاد {0}", nm(o)), nextYearly(po.bday), fmtDate(po.bday)]);
   else if (pv.bday) occ.push([T("عيد ميلادك"), nextYearly(pv.bday), fmtDate(pv.bday)]);
   if (occ.length) parts.push(`<div class="grid2">${occ.slice(0, 2).map(([t, n, d]) => `<div class="card occ"><span class="muted">${esc(t)}</span><span class="d num">${n}</span><span class="muted">${T("يوم باقي")} · ${d}</span></div>`).join('')}</div>`);
@@ -294,7 +316,7 @@ function pairWaiting() {
 function remindersScr() {
   const rs = all('reminder').map(r => Object.assign({ next: nextOcc(r.data) }, r)).sort((a, b) => (a.data.done && a.data.rep === 'once') - (b.data.done && b.data.rep === 'once') || String(a.next).localeCompare(String(b.next)));
   const st = settings(), v = ME(), o = PARTNER();
-  const yearly = [[T("ذكرى العرس"), st.wedding], [T("أول لقاء"), st.start], [T("عيد ميلاد {0}", nm(v)), profile(v).bday], ...(o ? [[T("عيد ميلاد {0}", nm(o)), profile(o).bday]] : [])]
+  const yearly = [[T("ذكرى الزواج"), st.wedding], [T("ذكرى الخطبة"), st.khetba], [T("ذكرى التعارف"), fullDate(st.start)], [T("عيد ميلاد {0}", nm(v)), profile(v).bday], ...(o ? [[T("عيد ميلاد {0}", nm(o)), profile(o).bday]] : [])]
     .filter(x => x[1]).map(([t, d]) => [t, nextYearly(d), d]).sort((a, b) => a[1] - b[1]);
   const t = today(), y = t.getFullYear(), mo = t.getMonth(), first = new Date(y, mo, 1).getDay(), nd = new Date(y, mo + 1, 0).getDate();
   const marks = {};
@@ -429,8 +451,11 @@ function settingsScr() {
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   return `<div class="card"><h3>${T("اللغة")}</h3><div style="margin-top:8px">${langSeg()}</div></div>
   <div class="card"><h3>${T("التواريخ ديالنا")}</h3>
-    <div class="setrow"><span>${T("نهار تلاقينا")}</span><input type="date" id="s-start" value="${esc(st.start || '')}"></div>
-    <div class="setrow"><span>${T("نهار العرس")}</span><input type="date" id="s-wedding" value="${esc(st.wedding || '')}"></div>
+    <div class="setrow"><span>${T("أول نهار تعارفنا")}</span>${isYr(st.start) ? `<input type="number" inputmode="numeric" id="s-startY" min="1950" max="${today().getFullYear()}" placeholder="2020" value="${esc(st.start)}" style="width:110px">` : `<input type="date" id="s-start" value="${esc(st.start || '')}">`}</div>
+    <label class="setrow" style="justify-content:flex-start;gap:8px;padding-top:0"><input type="checkbox" id="s-yronly" ${isYr(st.start) ? 'checked' : ''}><span class="muted">${T("ما عاقلش على النهار، غير العام")}</span></label>
+    <div class="setrow"><span>${T("نهار الخطبة")}</span><input type="date" id="s-khetba" value="${esc(st.khetba || '')}"></div>
+    <div class="setrow"><span>${T("نهار الزواج")}</span><input type="date" id="s-wedding" value="${esc(st.wedding || '')}"></div>
+    <div class="setrow"><span>${T("العداد يبين")}</span><select id="s-fmt">${[['y', T("العام فقط")], ['ym', T("العام والشهر")], ['ymd', T("العام والشهر والنهار")]].map(([k, l]) => `<option value="${k}" ${(st.fmt || 'ym') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="setrow"><span>${T("عيد ميلادي")}</span><input type="date" id="s-bday" value="${esc(pv.bday || '')}"></div></div>
   <div class="card"><h3>${T("أنا")}</h3>
     <div class="setrow"><span>${T("السمية")}</span><input id="s-name" value="${esc(me.name || '')}"></div>
@@ -453,7 +478,7 @@ function bellInfo() {
   const week = [];
   all('reminder').forEach(r => { const n = nextOcc(r.data); const k = n ? daysUntil(n) : 99; if (k >= 0 && k <= 7 && !(r.data.done && r.data.rep === 'once')) week.push({ ic: '⏰', t: r.data.t, sub: k === 0 ? T("اليوم") : k === 1 ? T("غدا") : T("بعد {0} أيام", k), go: 'rem', k }); });
   const st = settings(), po = o ? profile(o) : {};
-  [['💍 ' + T("ذكرى العرس"), st.wedding], o && ['🎂 ' + T("عيد ميلاد {0}", nm(o)), po.bday]].filter(x => x && x[1]).forEach(([t, d]) => { const k = nextYearly(d); if (k <= 7) week.push({ ic: '', t, sub: k === 0 ? T("اليوم!") : T("بعد {0} أيام", k), go: 'rem', k }); });
+  [['❤️ ' + T("ذكرى الزواج"), st.wedding], ['💍 ' + T("ذكرى الخطبة"), st.khetba], ['🤝 ' + T("ذكرى التعارف"), fullDate(st.start)], o && ['🎂 ' + T("عيد ميلاد {0}", nm(o)), po.bday]].filter(x => x && x[1]).forEach(([t, d]) => { const k = nextYearly(d); if (k <= 7) week.push({ ic: '', t, sub: k === 0 ? T("اليوم!") : T("بعد {0} أيام", k), go: 'rem', k }); });
   week.sort((a, b) => a.k - b.k);
   const wishes = o ? all('wish').filter(w => w.owner === o && !get('bought:' + w.id)).length : 0;
   if (wishes) week.push({ ic: '🎁', t: T(g(o, "{0} هدايا طلبهم {1}", "{0} هدايا طلباتهم {1}"), wishes, nm(o)), sub: T("مازال ما شريتيهمش"), go: 'gift' });
@@ -496,7 +521,7 @@ function render() {
   const v = ME(), o = PARTNER();
   const avs = `<div class="avs">${[v, o].filter(Boolean).map(id => `<img src="${face(id)}" alt="${esc(nm(id))}">`).join('')}</div>`;
   const bn = bellInfo(), badge = bn.fresh.length ? `<span class="badge num">${bn.fresh.length > 9 ? '9+' : bn.fresh.length}</span>` : (bn.week.length ? '<span class="badge dot"></span>' : '');
-  app.innerHTML = `<div class="top">${avs}<div class="row" style="gap:8px"><button class="tpill" data-act="together"><span class="fl">❤️</span>${esc(togetherText(settings()))}</button><button class="bell" data-act="bell" aria-label="${T("الإشعارات")}"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>${badge}</button></div></div>
+  app.innerHTML = `<div class="top">${avs}<div class="row" style="gap:8px"><button class="tpill" data-act="together"><span class="fl">${togetherIcon(settings())}</span><span class="tt">${esc(togetherText(settings()))}</span></button><button class="bell" data-act="bell" aria-label="${T("الإشعارات")}"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>${badge}</button></div></div>
     ${!CLOUD ? `<div class="sample"><span>${T("نسخة تجريبية: شوف من تيليفون")}</span>${sw}</div>` : (S.sync === 'err' || S.sync === 'off' ? `<div class="sample">${sw}</div>` : '')}${scr}`;
   tabs.innerHTML = TABS.map(([k, l]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}" aria-label="${T(l)}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span>${T(l)}</span></button>`).join('');
   fab.hidden = S.tab === 'home' || (S.tab === 'us' && !['plan', 'money'].includes(S.usSec)) || (S.tab === 'gift' && !PARTNER());
@@ -626,11 +651,11 @@ document.addEventListener('click', async e => {
     loadPhotos(); bg.querySelector('[data-del2]').onclick = () => { close(); setTimeout(() => { const b2 = document.createElement('button'); b2.dataset.del = x.id; document.body.appendChild(b2); b2.click(); b2.remove(); }, 50); };
     return; }
   else if (d.act === 'together') {
-    const st = settings(); if (!st.start) { S.tab = 'us'; S.usSec = 'set'; render(); return; }
-    const s = since(st.start);
-    sheet(`<div style="text-align:center"><img src="${IMG.us}" alt="" style="width:150px"><h2>${T("مع بعضياتنا هادي")}</h2>
-      <div class="num" style="font-size:44px;font-weight:700;color:var(--accent)">${s.total.toLocaleString(LOC())}</div><div class="muted">${T("نهار ❤ من")} ${fmtDate(st.start, true)}</div></div>
-      <div class="grid2" style="grid-template-columns:repeat(3,1fr)">${[[s.y, T("عام")], [s.m, T("شهر")], [s.d, T("يوم")]].map(([n, l]) => `<div class="card" style="text-align:center;padding:12px"><b class="num" style="font-size:24px;color:var(--accent)">${n}</b><div class="muted">${l}</div></div>`).join('')}</div>`, null);
+    const st = settings(), cs = counters(st); if (!cs.length) { S.tab = 'us'; S.usSec = 'set'; render(); return; }
+    sheet(`<div style="text-align:center"><img src="${IMG.us}" alt="" style="width:150px"><h2>${T("مع بعضياتنا هادي")}</h2></div>
+      ${cs.map(([l, dt, ic]) => { const s = since(dt); return `<div class="card" style="padding:12px"><div class="row between"><b>${ic} ${l}</b><span class="muted">${s.yo ? esc(dt) : fmtDate(dt, true)}</span></div>
+        <div class="grid2" style="grid-template-columns:repeat(${s.yo ? 1 : 3},1fr);margin-top:8px">${(s.yo ? [[s.y, T("عام")]] : [[s.y, T("عام")], [s.m, T("شهر")], [s.d, T("يوم")]]).map(([n, u]) => `<div style="text-align:center"><b class="num" style="font-size:24px;color:var(--accent)">${n}</b><div class="muted">${u}</div></div>`).join('')}</div>
+        ${s.yo ? '' : `<div class="muted" style="text-align:center;margin-top:4px">${T("{0} نهار فالمجموع", s.total.toLocaleString(LOC()))}</div>`}</div>`; }).join('')}`, null);
     return;
   }
   else if (d.lang) { LANG = d.lang; try { localStorage.setItem('hna.lang', LANG); } catch (err) { /* ignore */ } applyLang(); if (ME() && (!CLOUD || !S.gate)) setProfile({ lang: LANG }); }
@@ -684,7 +709,9 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('change', e => {
   const t = e.target, v = ME();
-  if (t.id === 's-start' || t.id === 's-wedding') put('settings', { [t.id.slice(2)]: t.value }, { id: 'settings' });
+  if (t.id === 's-start' || t.id === 's-khetba' || t.id === 's-wedding' || t.id === 's-fmt') put('settings', { [t.id.slice(2)]: t.value }, { id: 'settings' });
+  else if (t.id === 's-startY') { const y = +t.value; if (y >= 1950 && y <= today().getFullYear()) put('settings', { start: String(y) }, { id: 'settings' }); }
+  else if (t.id === 's-yronly') { const cur = settings().start || ''; put('settings', { start: t.checked ? (cur.slice(0, 4) || String(today().getFullYear())) : '' }, { id: 'settings' }); render(); }
   else if (t.id === 's-bday') setProfile({ bday: t.value });
   else if (t.id === 's-name' || t.id === 's-gender') {
     const m = DB.members.find(x => x.user_id === v); if (!m) return;
