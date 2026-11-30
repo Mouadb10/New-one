@@ -490,21 +490,29 @@ function petsScr() {
   const count = u => all('pcare').filter(x => x.data.by === u && wk.includes(x.data.day)).length;
   const quick = [['Mishmish', 'cat', st.wedding || '', '2025-06'], ['Snowy', 'cat', '2026-10-23', '2026-11']].filter(q => !ps.some(p => String(p.data.name).toLowerCase() === q[0].toLowerCase()));
   return `<div class="pet-grid">${ps.map(p => { const bd = petBdayIn(p), img = petImg(p), pend = petPending(p);
-    const open = S.petOpen === p.id;
+    const open = false;
     return `<div class="card pet ${open ? 'open' : ''}">
       <button type="button" class="row pet-head" data-petopen="${p.id}">${img ? `<img class="pet-img" src="${esc(img)}" alt="">` : `<span class="pet-emo">${petEmo(p)}</span>`}
         <div style="flex:1;min-width:0"><h3 style="margin:0">${esc(p.data.name)}</h3>
           <div class="pet-stats">${p.data.born ? `<div class="ps age"><span>🎂 ${T("العمر")}</span><b>${petAge(p)}</b></div>` : ''}${p.data.got ? `<div class="ps with"><span>🏡 ${T("معانا")}</span><b>${durText(p.data.got.length === 7 ? p.data.got + '-01' : p.data.got, 'ym')}</b></div>` : ''}</div>
           ${bd === 0 ? `<span class="pill gold">🎂 ${T("عيد ميلادو اليوم!")}</span>` : bd > 0 && bd <= 30 ? `<span class="pill">🎂 ${T("عيد ميلادو بعد {0}", dysT(bd))}</span>` : ''}</div>
         <span class="pet-need">${pend.length ? pend.map(x => x[1]).join('') : '✨'}<i>${open ? '⌃' : '⌄'}</i></span></button>
-      ${open ? `<div class="pc-grid">${petTasks(p).map(([k, ic, l]) => { const d = get(pcId(p.id, k)); return `<button class="pc ${d ? 'on' : ''}" data-pc="${p.id}|${k}"><span class="pc-ic">${ic}</span><span class="pc-l">${T(l)}</span>${d ? `<span class="pc-by">${esc(nm(d.data.by))} · ${new Date(d.data.at).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}</span>` : `<span class="pc-by">${T("مازال")}</span>`}</button>`; }).join('')}</div>
-      ${pend.length ? '' : `<div class="muted" style="text-align:center;margin-top:8px">✨ ${T("{0} مهني اليوم", esc(p.data.name))}</div>`}
-      <button class="btn ghost full" style="margin-top:10px" data-petedit="${p.id}">✎ ${T("بدل المعلومات")}</button>` : ''}
     </div>`; }).join('')}</div>
     ${quick.length ? `<div class="card"><h3>🐾 ${T("زيد الحيوانات ديالكم")}</h3><div class="chips" style="margin-top:8px">${quick.map(q => `<button class="chip" data-petquick="${esc(q.join('|'))}">${q[1] === 'cat' ? '🐱' : '🐾'} ${esc(q[0])}</button>`).join('')}</div></div>` : ''}
     <button class="btn ghost full" data-act="addpet">${T("+ زيد حيوان")}</button>
     ${ps.length && o ? `<div class="card"><h3>📊 ${T("شكون تهلا فيهم هاد السيمانة")}</h3><div class="row between" style="margin-top:8px"><span>${esc(nm(v))}</span><b class="num">${count(v)}</b></div><div class="row between"><span>${esc(nm(o))}</span><b class="num">${count(o)}</b></div></div>` : ''}`;
 }
+function petPopHtml(p) {
+  const img = petImg(p), pend = petPending(p), bd = petBdayIn(p);
+  return `${img ? `<img class="pp-img" src="${esc(img)}" alt="">` : `<div class="pop-big">${petEmo(p)}</div>`}<h2 style="margin:6px 0 2px;text-align:center">${esc(p.data.name)}</h2>
+    <div class="pet-stats" style="justify-content:center">${p.data.born ? `<div class="ps age"><span>🎂 ${T("العمر")}</span><b>${petAge(p)}</b></div>` : ''}${p.data.got ? `<div class="ps with"><span>🏡 ${T("معانا")}</span><b>${durText(p.data.got.length === 7 ? p.data.got + '-01' : p.data.got, 'ym')}</b></div>` : ''}</div>
+    ${bd === 0 ? `<div style="text-align:center;margin-top:6px"><span class="pill gold">🎂 ${T("عيد ميلادو اليوم!")}</span></div>` : ''}
+<div class="pc-grid">${petTasks(p).map(([k, ic, l]) => { const d = get(pcId(p.id, k)); return `<button class="pc ${d ? 'on' : ''}" data-pc="${p.id}|${k}"><span class="pc-ic">${ic}</span><span class="pc-l">${T(l)}</span>${d ? `<span class="pc-by">${esc(nm(d.data.by))} · ${new Date(d.data.at).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}</span>` : `<span class="pc-by">${T("مازال")}</span>`}</button>`; }).join('')}</div>
+      ${pend.length ? '' : `<div class="muted" style="text-align:center;margin-top:8px">✨ ${T("{0} مهني اليوم", esc(p.data.name))}</div>`}
+      <button class="btn ghost full" style="margin-top:10px" data-petedit="${p.id}">✎ ${T("بدل المعلومات")}</button>
+    <button type="button" class="btn ghost full" style="margin-top:8px" data-close>${T("سد")}</button>`;
+}
+function petPop(id) { const p = get(id); if (!p) return; S.petPop = id; popup(petPopHtml(p), { emo: '🐾', tone: 'warm', onClose: () => { S.petPop = null; } }); }
 function petForm(p) {
   const d = (p && p.data) || {};
   const bg = sheet(`<h2>${p ? '✎ ' + esc(d.name) : T("حيوان جديد")}</h2>
@@ -1350,7 +1358,7 @@ document.addEventListener('click', async e => {
   else if ((window.__g = gHandle(d))) { if (window.__g === 'stop') return; }
   else if (d.swp) { swpFly(d.swp); return; }
   else if (d.act === 'swpreset') { all('swp').filter(x => x.owner === ME()).forEach(x => del(x.id)); }
-  else if (d.petopen) { S.petOpen = S.petOpen === d.petopen ? null : d.petopen; }
+  else if (d.petopen) { petPop(d.petopen); return; }
   else if (d.qa) { S.pick = null; if (d.qa === 'sig') { S.tab = 'love'; scrollTo(0, 0); } else if (d.qa === 'thank') { addThank(); return; } else if (d.qa === 'req') { S.tab = 'rem'; S.remTab = 'tasks'; render(); addTodo(); return; } else if (d.qa === 'mem') { S.tab = 'mem'; render(); addFor(); return; } }
   else if (d.act === 'me') { S.pick = null; S.tab = 'me'; S.hub = 'me'; S.usSec = ''; scrollTo(0, 0); }
   else if (d.act === 'homeall') { S.homeAll = !S.homeAll; }
@@ -1419,8 +1427,9 @@ document.addEventListener('click', async e => {
   else if (d.togok) { const x = get(d.togok); put('tog', { ok: true, okAt: Date.now() }, { id: d.togok }); notifyPartner(() => `🤝 ${T(g(v, "{0} أكد: {1} (+1 لكل واحد)", "{0} أكدات: {1} (+1 لكل واحد)"), nm(v), T(x.data.t))}`); }
   else if (d.pc) { const [pid, k] = d.pc.split('|'), id = pcId(pid, k), cur = get(id), pet = get(pid);
     if (cur) { if (cur.data.by !== v) { toast(T("{0} ديجا دارها ✓", nm(cur.data.by))); return; } del(id); }
-    else { put('pcare', { by: v, at: Date.now(), day: todayISO(), pet: pid, k }, { id }); const all4 = pet && !petPending(pet).length; if (all4) toast('✨ ' + T("{0} مهني اليوم", pet.data.name)); } }
-  else if (d.petedit) { petForm(get(d.petedit)); return; }
+    else { put('pcare', { by: v, at: Date.now(), day: todayISO(), pet: pid, k }, { id }); const all4 = pet && !petPending(pet).length; if (all4) toast('✨ ' + T("{0} مهني اليوم", pet.data.name)); }
+    const pin = document.querySelector('.pop .pop-in'); if (pin && pet) pin.innerHTML = petPopHtml(get(pid)); }
+  else if (d.petedit) { const pe = get(d.petedit); if (document.querySelector('.pop')) { close(); setTimeout(() => petForm(pe), 150); } else petForm(pe); return; }
   else if (d.act === 'addpet') { petForm(null); return; }
   else if (d.petquick) { const [name, sp, born, got] = d.petquick.split('|'); petForm(null); const f = document.querySelector('#layer form'); f.name.value = name; f.sp.value = sp; f.born.value = born; f.got.value = got; return; }
   else if (d.llpick) { const cur = S.llPick || [...llOf(v)]; const i = cur.indexOf(d.llpick); if (i >= 0) cur.splice(i, 1); else { cur.push(d.llpick); if (cur.length > 2) cur.shift(); } S.llPick = cur; }

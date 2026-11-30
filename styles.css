@@ -523,3 +523,6 @@ input,select,textarea{font-size:16px}
 .pet-grid .card.pet:not(.open) .pet-stats{justify-content:center}
 .pet-grid .card.pet:not(.open) .pet-need{font-size:14px}
 .pet-grid .card.pet:only-child{grid-column:1/-1}
+.pp-img{display:block;width:120px;height:120px;border-radius:28px;object-fit:cover;margin:0 auto;box-shadow:var(--shadow)}
+.pop .pc-grid{margin-top:12px}
+.pet-need i{display:none}
