@@ -59,7 +59,10 @@ const MIC = { 'فرحان': '😊', 'مزيان': '😌', 'متحمس': '🤩', 
   'مشغول فالخدمة': '💼', 'فالطريق للدار': '🚗', 'كنفكر فيك': '💭', 'ناعس': '😴', 'كناكل': '🍽', 'فالدار': '🏠' };
 const MOODS = ['فرحان', 'مزيان', 'متحمس', 'عيان', 'حزين', 'مقلق', 'مشتاق ليك', 'مريض شوية'];
 const NOW = ['مشغول فالخدمة', 'فالطريق للدار', 'كنفكر فيك', 'ناعس', 'كناكل', 'فالدار', 'مشتاق ليك', 'مقلق'];
-const mi = m => m ? (MIC[m] || '💬') + ' ' + T(m) : '—';
+// moods are stored in the masculine form; shown in the feminine form for her
+const MFEM = { 'فرحان': 'فرحانة', 'مزيان': 'مزيانة', 'متحمس': 'متحمسة', 'عيان': 'عيانة', 'حزين': 'حزينة', 'مقلق': 'مقلقة', 'مشتاق ليك': 'مشتاقة ليك', 'مريض شوية': 'مريضة شوية', 'مشغول فالخدمة': 'مشغولة فالخدمة', 'ناعس': 'ناعسة' };
+const moodT = (u, m) => T(u && fem(u) && MFEM[m] ? MFEM[m] : m);
+const mi = (m, u = ME()) => m ? (MIC[m] || '💬') + ' ' + moodT(u, m) : '—';
 const SIGNALS = ['❤ كنفكر فيك', '🫂 محتاجك', '🏠 أجي عندي', '📞 عيط ليا', '😘 بوسة', '🥺 توحشتك', '🍽 العشا واجد', '🚗 راني جاي', '🤲 دعي معايا', '😴 تصبح على خير', '☕ نشربو قهوة؟', '😤 أنا مقلق، طمني'];
 const NOTES = ['صباح الخير يا أحلى حاجة فحياتي ☀️', 'الله يحفظك ليا ويخليك ليا', 'توحشتك بزاف، رجع بكري', 'انت السبب ديال الضحكة ديالي اليوم', 'الله يعطيك الصحة فالخدمة، كنفكر فيك',
   'شكرا على كل حاجة كديرها ليا', 'كنبغيك اليوم كثر من البارح', 'ما تنساش تاكل مزيان 😄', 'نتلاقاو فالعشية؟ عندي ليك مفاجأة', 'تصبح على خير، الله يجمعنا فالجنة 🤲'];
@@ -301,7 +304,7 @@ function sent(title, sub) {
   setTimeout(done, 3500);
 }
 const TABS = [['house', 'دارنا'], ['love', 'حبنا'], ['home', 'اليوم'], ['play', 'نلعبو'], ['story', 'قصتنا']];
-const HUB = { love: ['jar', 'gift'], house: ['rem', 'pets', 'cal', 'money', 'plan', 'deen', 'set'], story: ['mem', 'occ', 'sunday', 'ramadan', 'dates', 'rel'], me: ['set', 'rel', 'deen'] };
+const HUB = { love: ['jar', 'gift'], house: ['shop', 'menu', 'rem', 'pets', 'cal', 'money', 'plan', 'deen', 'set'], story: ['mem', 'map', 'caps', 'occ', 'sunday', 'ramadan', 'dates', 'rel'], me: ['set', 'rel', 'deen'] };
 const HUB_T = { love: ['💞', 'حبنا', ''], house: ['🏠', 'دارنا', 'شنو خاصنا نديرو؟'], story: ['📖', 'قصتنا', 'شنو عشنا مع بعض'], me: ['👤', 'أنا', 'الإعدادات والأذكار'] };
 const tabOf = () => S.tab === 'rem' ? 'house' : S.tab === 'mem' ? 'story' : S.tab === 'gift' ? 'love' : S.tab === 'us' ? (Object.keys(HUB).find(h => HUB[h].includes(S.usSec)) || S.hub || 'house') : S.tab;
 
@@ -318,11 +321,13 @@ function home() {
     const newMsg = inbox().filter(e => !e.deleted && e.data.at > (DB.meta.heroRead || 0) && Date.now() - e.data.at < 2 * 864e5);
     const withPets = ps.length >= 2 && ps.filter(p => /mishmish|snowy/i.test(p.data.name)).length >= 2 && IMG.herPets;
     const petFig = ps.slice(0, 3).map(p => { const im = petImg(p), small = /snowy|سنوي/i.test(p.data.name); return im ? `<img class="hpet ${small ? 'sm' : ''}" src="${esc(im)}" alt="${esc(p.data.name)}">` : `<span class="hpet emo">${petEmo(p)}</span>`; }).join('');
-    hero = `<div class="card hero2"><div class="h2-fx" aria-hidden="true">${hearts}</div>
-      <div class="h2-top"><span class="h2-tag">💌 ${T("كلمة من {0}", dear(o))}</span>${newMsg.length ? `<button class="h2-msg" data-act="heromsg"><span class="h2-dot"></span>💌 ${newMsg.length > 1 ? T("{0} رسائل جداد", newMsg.length) : T(g(o, "صيفط ليك رسالة", "صيفطات ليك رسالة"))}</button>` : ''}</div>
+    const th = heroTheme(), fx = th ? Array.from({ length: 9 }, (_, i) => `<span style="left:${(i * 23 + 5) % 96}%;animation-delay:${(i * 0.9) % 6}s;font-size:${13 + (i * 7) % 12}px">${th[1][i % 3]}</span>`).join('') : hearts;
+    const figSrc = withPets ? (fem(o) ? IMG.herPets : IMG.himPets) : body(o), E = EYES[fem(o) ? 'her' : 'him'];
+    hero = `<div class="card hero2 ${th ? 'th-' + th[0] : ''}"><div class="h2-fx" aria-hidden="true">${fx}</div>${th ? `<span class="h2-deco" aria-hidden="true">${th[2]}</span>` : ''}
+      <div class="h2-top"><span class="h2-tag">${th ? th[2] : '💌'} ${T("كلمة من {0}", dear(o))}</span>${th && !newMsg.length ? `<span class="h2-occ">${th[3]}</span>` : ''}${newMsg.length ? `<button class="h2-msg" data-act="heromsg"><span class="h2-dot"></span>💌 ${newMsg.length > 1 ? T("{0} رسائل جداد", newMsg.length) : T(g(o, "صيفط ليك رسالة", "صيفطات ليك رسالة"))}</button>` : ''}</div>
       <div class="h2-main"><div class="h2-txt"><p class="h2-note ${(po.note || '').length > 38 ? 'long' : ''}">${po.note ? esc(po.note) : T("مازال ما كتب والو اليوم")}</p>
-        <div class="h2-moods"><span><i>${MIC[po.mood] || '💬'}</i>${esc(po.mood ? T(po.mood) : '—')}</span><span><i>${MIC[po.now] || '💬'}</i>${esc(po.now ? T(po.now) : '—')}</span></div></div>
-        <div class="h2-fig ${withPets ? 'wp' : ''}"><img class="h2-who" src="${withPets ? (fem(o) ? IMG.herPets : IMG.himPets) : body(o)}" alt="">${withPets ? '' : `<div class="h2-pets">${petFig}</div>`}</div></div>
+        <div class="h2-moods"><span><i>${MIC[po.mood] || '💬'}</i>${esc(po.mood ? moodT(o, po.mood) : '—')}</span><span><i>${MIC[po.now] || '💬'}</i>${esc(po.now ? moodT(o, po.now) : '—')}</span></div></div>
+        <div class="h2-fig ${withPets ? 'wp' : ''}">${withPets ? `<span class="h2-figw" style="aspect-ratio:${E[0]}/${E[1]}"><img class="h2-who" src="${figSrc}" alt="">${heroLids(figSrc, fem(o) ? 'her' : 'him')}</span>` : `<img class="h2-who" src="${figSrc}" alt="">`}${withPets ? '' : `<div class="h2-pets">${petFig}</div>`}</div></div>
       <button class="h2-bar" data-tab="love">${owe.length ? `<span>🎁 ${T("عليك تعطي ل{0}: {1}", esc(nm(o)), esc(T(owe[0].data.choice)))}</span>` : `<span class="h2-bl">💞 ${T("حبنا")}</span><span class="lbar"><i style="width:${Math.min(100, pm / gl * 100)}%"></i></span><b class="num">${pm}/${gl}</b>`}</button></div>`;
   }
   const parts = [];
@@ -333,6 +338,11 @@ function home() {
     if (fresh.length) parts.push(`<button class="card thx-in" data-act="draw"><span class="thx-env">💌</span><span class="pt"><b>${T(g(o, "{0} بغا يقولك شي حاجة", "{0} بغات تقولك شي حاجة"), esc(nm(o)))}</b><span class="muted">${T("ضغط باش تحلها")}</span></span>${fresh.length > 1 ? `<span class="pn num">${fresh.length}</span>` : ''}</button>`);
     // deeds my partner says they did for me, waiting for my ok
     all('deed').filter(x => x.owner === o && x.data.ok === undefined && Date.now() - (x.data.at || 0) < 3 * 864e5).slice(0, 2).forEach(x => parts.push(deedReview(x)));
+    capReady().forEach(x => parts.unshift(`<button class="card cap ready" data-capopen="${x.id}"><span class="cap-ic">📬</span><span class="pt"><b>${T(g(x.owner, "{0} خلا ليك رسالة… تحلات اليوم!", "{0} خلات ليك رسالة… تحلات اليوم!"), esc(nm(x.owner)))}</b><span class="muted">${T("ضغط باش تقراها")}</span></span></button>`));
+    const soon = capsFor(v).filter(x => { const n = daysUntil(x.data.open); return n > 0 && n <= 3; })[0];
+    if (soon) parts.push(card('🔒', T("رسالة من {0} كتتحل {1}", esc(nm(o)), daysUntil(soon.data.open) === 1 ? T("غدا") : T("بعد {0}", dysT(daysUntil(soon.data.open)))), T("صبر شوية ❤"), 'data-go2="us:caps"'));
+    const gp = gPrizeState(); if (gp && gp.pr && gp.lose === v) parts.push(card('🎁', T("عليك ل{0}: {1}", esc(nm(o)), esc(gp.pr.data.choice)), T(g(o, "{0} ربح {1} فالألعاب", "{0} ربحات {1} فالألعاب"), esc(nm(o)), monthName(gp.pm)), 'data-tab="play"'));
+    else if (gp && !gp.pr && gp.win === v) parts.push(card('🏆', T("ربحتي {0} فالألعاب!", monthName(gp.pm)), T(g(o, "ختار شنو غادي يدير ليك {0}", "ختار شنو غادي تدير ليك {0}"), esc(nm(o))), 'data-tab="play"'));
     const gn = gNightCard(true); if (gn) parts.push(gn);
     // weekly session / outing: only today or tomorrow
     const sx = (k) => get(`sx:${k}:${todayISO()}`);
@@ -361,8 +371,8 @@ function home() {
   if (o && !touchDoneToday()) parts.push(card('💡', T("عندك لمسة اليوم ل{0}", esc(nm(o))), T(g(o, "فكرة صغيرة تفرحو بيها", "فكرة صغيرة تفرحها بيها")), 'data-tab="love"'));
   if (!counters(st).length) parts.push(`<div class="card glow row between"><span>${T("زيد التاريخ اللي تلاقيتو فيه باش يبان شحال وانتوما مع بعض")}</span><button class="btn" data-act="dates">${T("زيد")}</button></div>`);
   const mine = `<div class="card mine"><h2>${T("أنا اليوم")}</h2>
-    <div class="moodrow me"><button type="button" data-act="mymood"><span class="e">${MIC[pv.mood] || '💬'}</span><span>${T("النهار")}<b>${esc(pv.mood ? T(pv.mood) : T("اختار"))}</b></span></button>
-      <button type="button" data-act="mymood"><span class="e">${MIC[pv.now] || '💬'}</span><span>${T("دابا")}<b>${esc(pv.now ? T(pv.now) : T("اختار"))}</b></span></button></div>
+    <div class="moodrow me"><button type="button" data-act="mymood"><span class="e">${MIC[pv.mood] || '💬'}</span><span>${T("النهار")}<b>${esc(pv.mood ? moodT(v, pv.mood) : T("اختار"))}</b></span></button>
+      <button type="button" data-act="mymood"><span class="e">${MIC[pv.now] || '💬'}</span><span>${T("دابا")}<b>${esc(pv.now ? moodT(v, pv.now) : T("اختار"))}</b></span></button></div>
     ${o ? `<button class="btn full" style="margin-top:12px" data-act="note">${T("✎ كتب كلمة ل{0}", dear(o))}</button>` : ''}</div>`;
   const di = Math.floor(today() / 864e5) % QUESTIONS.length, q = QUESTIONS[di];
   const mineA = get(`qa:${todayISO()}:${v}`), theirA = o ? get(`qa:${todayISO()}:${o}`) : null;
@@ -513,6 +523,271 @@ function petPopHtml(p) {
     <button type="button" class="btn ghost full" style="margin-top:8px" data-close>${T("سد")}</button>`;
 }
 function petPop(id) { const p = get(id); if (!p) return; S.petPop = id; popup(petPopHtml(p), { emo: '🐾', tone: 'warm', onClose: () => { S.petPop = null; } }); }
+// ---------- shared shopping list (التقضية) ----------
+const SHOP_DEF = ['حليب', 'خبز', 'بيض', 'ماطيشة', 'بصلة', 'زيت', 'أتاي', 'سكر', 'فرماج', 'ما', 'دجاج', 'بنان'];
+const shopAll = () => all('shop').sort((a, b) => (a.data.d - b.data.d) || (b.data.at - a.data.at));
+function shopScr() {
+  const v = ME(), L = shopAll(), open = L.filter(x => !x.data.d), got = L.filter(x => x.data.d);
+  const cnt = {}; L.forEach(x => { const k = x.data.t.trim(); cnt[k] = (cnt[k] || 0) + 1; });
+  const sug = [...new Set([...Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]), ...SHOP_DEF.map(T)])].filter(t => !open.some(x => x.data.t.trim() === t)).slice(0, 10);
+  const row = x => `<div class="row shop-i ${x.data.d ? 'muted' : ''}"><button class="check ${x.data.d ? 'on' : ''}" data-shop="${x.id}" aria-label="${T("تشرات")}">${x.data.d ? '✓' : ''}</button>
+    <span style="flex:1;min-width:0;${x.data.d ? 'text-decoration:line-through' : ''}">${esc(x.data.t)}</span><img class="shop-by" src="${face(x.owner)}" alt="${esc(nm(x.owner))}"><button class="del" data-del="${x.id}">✕</button></div>`;
+  return `<div class="card"><div class="row" style="gap:8px"><input id="shop-in" placeholder="${T("شنو خاصنا؟ مثلا: حليب")}" style="flex:1" enterkeyhint="done"><button class="btn" data-act="shopadd">${T("+ زيد")}</button></div>
+    <div class="chips" style="margin-top:8px">${sug.map(t => `<button class="chip" data-shopq="${esc(t)}">+ ${esc(t)}</button>`).join('')}</div></div>
+    <div class="card"><div class="row between"><h3>🛒 ${T("خاصنا")}</h3><span class="pill num">${open.length}</span></div>
+    <div class="list" style="gap:6px;margin-top:8px">${open.length ? open.map(row).join('') : `<p class="muted" style="margin:0">${T("ما خاصنا والو دابا ✨")}</p>`}</div></div>
+    ${got.length ? `<div class="card"><div class="row between"><h3>✓ ${T("تشراو")}</h3><button class="btn ghost" style="padding:5px 10px;font-size:13px" data-act="shopclear">${T("مسحهم ({0})", got.length)}</button></div><div class="list" style="gap:6px;margin-top:8px">${got.slice(0, 15).map(row).join('')}</div></div>` : ''}
+    <p class="muted">${T("أي حاجة كتزيدها كتبان دغيا عند {0}، وملي يشريها كيعلم عليها ✓.", esc(nm(PARTNER()) || ''))}</p>`;
+}
+function shopAdd(t) {
+  t = String(t || '').trim(); if (!t) return; const v = ME();
+  if (shopAll().some(x => !x.data.d && x.data.t.trim() === t)) { toast(T("ديجا كاينة فالليستة")); return; }
+  put('shop', { t, d: false, at: Date.now() });
+  // one notification per 15 min, not one per item
+  const last = DB.meta.shopNt || 0; DB.meta.shopNt = Date.now(); save();
+  if (Date.now() - last > 15 * 6e4) notifyPartner(() => `🛒 ${T(g(v, "{0} زاد للتقضية: {1}", "{0} زادت للتقضية: {1}"), nm(v), t)}`);
+}
+function shopBind() {
+  const i = $('shop-in'); if (!i || i.dataset.b) return; i.dataset.b = 1;
+  i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); shopAdd(i.value); render(); setTimeout(() => { const j = $('shop-in'); if (j) j.focus(); }, 30); } });
+}
+
+// ---------- weekly menu (منيو السيمانة) ----------
+const DISHES = ['طاجين بالدجاج والزيتون', 'كسكس', 'حريرة', 'رفيسة', 'بسطيلة', 'لوبيا', 'عدس', 'طاجين الكفتة بالبيض', 'تريد', 'بيصارة', 'طاجين الحوت', 'مقلوبة', 'سلطة مغربية', 'معقودة', 'طاجين اللحم بالبرقوق', 'بطاطا فالفور', 'بيتزا ديال الدار', 'شوربة الخضرة', 'دجاج محمر', 'مسمن وأتاي'];
+const mealOf = day => get(`meal:${day}`);
+function mealSug(n = 6) {
+  const used = new Set(), sc = {}, now = today();
+  all('meal').forEach(x => { const k = x.data.t.trim(), ago = Math.round((now - dayStart(x.data.day)) / 864e5); if (ago < 7 && ago > -7) used.add(k);
+    sc[k] = (sc[k] || 0) + 1 + 3 * Object.values(x.data.likes || {}).filter(Boolean).length; });
+  const liked = Object.keys(sc).sort((a, b) => sc[b] - sc[a]);
+  return [...new Set([...liked, ...DISHES.map(T)])].filter(k => !used.has(k)).slice(0, n);
+}
+function menuScr() {
+  const v = ME(), t = today();
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(t); d.setDate(d.getDate() + i); return d; });
+  const past = all('meal').filter(x => x.data.day < todayISO()).sort((a, b) => b.data.day.localeCompare(a.data.day)).slice(0, 8);
+  const like = x => { const L = x.data.likes || {}, n = Object.values(L).filter(Boolean).length; return `<button class="mlike ${L[v] ? 'on' : ''}" data-mlike="${x.id}" aria-label="${T("عجبني")}">${L[v] ? '❤' : '♡'}${n ? `<b class="num">${n}</b>` : ''}</button>`; };
+  const tm = mealOf(todayISO()), sug = mealSug(4);
+  return `${!tm ? `<div class="card glow"><h3>🍲 ${T("شنو نطيبو اليوم؟")}</h3><div class="chips" style="margin-top:8px">${sug.map(s => `<button class="chip" data-mealq="${todayISO()}|${esc(s)}">${esc(s)}</button>`).join('')}</div></div>` : ''}
+    <div class="card"><h3>📅 ${T("منيو السيمانة")}</h3><div class="list" style="gap:6px;margin-top:8px">${days.map((d, i) => { const iso = isoDay(d), m = mealOf(iso);
+      return `<div class="row menu-r ${i === 0 ? 'td' : ''}"><span class="menu-d">${i === 0 ? T("اليوم") : i === 1 ? T("غدا") : d.toLocaleDateString(LOC(), { weekday: 'long' })}</span>
+        <button class="menu-m ${m ? '' : 'empty'}" data-meal="${iso}">${m ? esc(m.data.t) : T("+ ختار")}</button>${m ? like(m) : ''}</div>`; }).join('')}</div>
+    <p class="muted" style="margin:8px 0 0">${T("علمو ❤ على الطباسل اللي عجبوكم، والتطبيق كيعاود يقترحهم.")}</p></div>
+    ${past.length ? `<div class="card"><h3>🍽️ ${T("اللي طيبنا")}</h3><div class="list" style="gap:6px;margin-top:8px">${past.map(x => `<div class="row between"><span>${esc(x.data.t)} <span class="muted" style="font-size:12px">· ${fmtDate(x.data.day)}</span></span>${like(x)}</div>`).join('')}</div></div>` : ''}`;
+}
+function mealForm(day) {
+  const m = mealOf(day), sug = mealSug(10);
+  const bg = sheet(`<h2>🍲 ${day === todayISO() ? T("اليوم") : fmtDate(day, true)}</h2>
+    <label>${T("شنو غادي نطيبو؟")}<input id="meal-t" name="t" required value="${m ? esc(m.data.t) : ''}"></label>
+    <div class="chips">${sug.map(s => `<button type="button" class="chip" data-fill="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+    ${m ? `<button type="button" class="btn ghost full" data-mealdel="${m.id}">✕ ${T("مسح")}</button>` : ''}`,
+    f => { mealSet(day, f.t); }, T("حفظ"));
+  bg.addEventListener('click', e => { const c = e.target.closest('[data-fill]'); if (c) bg.querySelector('#meal-t').value = c.dataset.fill;
+    const dl = e.target.closest('[data-mealdel]'); if (dl) { del(dl.dataset.mealdel); close(); render(); } });
+}
+function mealSet(day, t) { t = String(t || '').trim(); if (!t) return; const m = mealOf(day); put('meal', { day, t, likes: m && m.data.t === t ? m.data.likes || {} : {}, at: Date.now() }, { id: `meal:${day}` }); }
+
+// ---------- letters to the future: locked until a chosen day ----------
+const capOpenable = x => x.data.open <= todayISO();
+const capsFor = u => all('cap').filter(x => x.data.to === u).sort((a, b) => a.data.open.localeCompare(b.data.open));
+const capReady = () => capsFor(ME()).filter(x => capOpenable(x) && !x.data.openedAt);
+function capsScr() {
+  const v = ME(), o = PARTNER(); if (!o) return pairWaiting();
+  const inc = capsFor(v), mine = all('cap').filter(x => x.owner === v).sort((a, b) => a.data.open.localeCompare(b.data.open));
+  const row = (x, sent) => { const n = daysUntil(x.data.open), ok = n <= 0;
+    return `<button class="card cap ${ok ? 'ready' : ''} ${x.data.openedAt ? 'seen' : ''}" ${sent ? '' : ok ? `data-capopen="${x.id}"` : 'data-caplocked="1"'}>
+      <span class="cap-ic">${ok ? (x.data.openedAt ? '💌' : '📬') : '🔒'}</span>
+      <span class="pt"><b>${esc(x.data.title || (sent ? T("رسالة ل{0}", nm(o)) : T("رسالة من {0}", nm(o))))}</b>
+      <span class="muted">${ok ? (sent ? (x.data.openedAt ? T(g(o, "قراها ✓", "قراتها ✓")) : T("تحلات، مازال ما تقرات")) : x.data.openedAt ? fmtDate(x.data.open, true) : T("تحلات! ضغط باش تقراها")) : T("كتتحل {0} · {1}", n === 1 ? T("غدا") : T("بعد {0}", dysT(n)), fmtDate(x.data.open, true))}</span></span>
+      ${!ok ? `<span class="cap-n num">${n}</span>` : ''}</button>`; };
+  return `<p class="muted" style="margin-top:-4px">${T("كتب رسالة ولا حط تصويرة، وما تتحلش حتى للنهار اللي بغيتي.")}</p>
+    <button class="btn full" data-act="capnew">📮 ${T("رسالة جديدة ل{0}", esc(nm(o)))}</button>
+    ${inc.length ? `<div class="muted nh">${T("جاوني")}</div><div class="list">${inc.map(x => row(x, false)).join('')}</div>` : ''}
+    ${mine.length ? `<div class="muted nh">${T("صيفطت")}</div><div class="list">${mine.map(x => row(x, true)).join('')}</div>` : ''}`;
+}
+async function photoOf(file) {
+  if (!file) return {};
+  toast(T("كنحمل التصويرة..."));
+  const blob = await shrink(file, CLOUD ? 1400 : 700);
+  if (sb && DB.meta.couple) { const path = `${DB.meta.couple}/${uuid()}.jpg`; const { error } = await sb.storage.from('memories').upload(path, blob, { contentType: 'image/jpeg' }); if (error) { toast(T("ما تحملاتش التصويرة: ") + error.message); return null; } return { photo: path }; }
+  return { photoData: await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }) };
+}
+function capForm() {
+  const v = ME(), o = PARTNER(), st = settings(), po = profile(o), t = today();
+  const nextOn = s => { if (!s || String(s).length < 10) return null; const n = nextYearly(s); if (n === null) return null; const d = today(); d.setDate(d.getDate() + (n || 365)); return isoDay(d); };
+  const plus = m => { const d = new Date(t); d.setMonth(d.getMonth() + m); return isoDay(d); };
+  const quick = [[nextOn(st.wedding), '💍 ' + T("ذكرى الزواج")], [nextOn(po.bday), '🎂 ' + T("عيد ميلاد {0}", nm(o))], [plus(1), T("من هنا شهر")], [plus(6), T("من هنا 6 شهور")], [plus(12), T("من هنا عام")]].filter(x => x[0]);
+  const bg = sheet(`<h2>📮 ${T("رسالة ل{0} فالمستقبل", esc(nm(o)))}</h2>
+    <label>${T("عنوان صغير (اختياري)")}<input name="title" placeholder="${T("مثلا: ل3 سنين ديال الزواج")}"></label>
+    <label>${T("الرسالة")}<textarea name="text" rows="5" required></textarea></label>
+    <label>${T("تصويرة (اختيارية)")}<input id="cap-ph" type="file" accept="image/*"></label>
+    <label>${T("كتتحل نهار")}<input id="cap-d" type="date" name="open" required min="${isoDay(new Date(t.getTime() + 864e5))}"></label>
+    <div class="chips">${quick.map(([d, l]) => `<button type="button" class="chip" data-capd="${d}">${esc(l)}</button>`).join('')}</div>`,
+    async (f, form) => {
+      if (f.open <= todayISO()) { toast(T("ختار نهار من غدا ولقدام")); return false; }
+      const ph = await photoOf(form.querySelector('#cap-ph').files[0]); if (ph === null) return false;
+      put('cap', Object.assign({ to: o, title: f.title, text: f.text, open: f.open, at: Date.now() }, ph));
+      notifyPartner(() => `📮 ${T(g(v, "{0} خلا ليك رسالة مقفولة، كتتحل نهار {1} 🔒", "{0} خلات ليك رسالة مقفولة، كتتحل نهار {1} 🔒"), nm(v), fmtDate(f.open, true))}`);
+      toast(T("تقفلات 🔒 وغادي تتحل فوقتها"));
+    }, T("قفلها 🔒"));
+  bg.addEventListener('click', e => { const c = e.target.closest('[data-capd]'); if (c) bg.querySelector('#cap-d').value = c.dataset.capd; });
+}
+function capShow(id) {
+  const x = get(id), v = ME(); if (!x || !capOpenable(x)) return;
+  if (!x.data.openedAt) { put('cap', { openedAt: Date.now() }, { id }); notifyPartner(() => `💌 ${T(g(v, "{0} حل الرسالة ديالك وقراها", "{0} حلات الرسالة ديالك وقراتها"), nm(v))}`); }
+  popup(`<div class="pop-big">💌</div><div class="pop-from">${esc(nm(x.owner))} · ${fmtDate(isoDay(new Date(x.data.at)), true)}</div>${x.data.title ? `<h2 style="text-align:center;margin:4px 0">${esc(x.data.title)}</h2>` : ''}
+    ${x.data.photo || x.data.photoData ? `<div class="ph" data-pid="${x.id}" style="height:220px;margin:8px 0;border-radius:18px;overflow:hidden"></div>` : ''}
+    <p class="pop-txt" style="white-space:pre-wrap">${esc(x.data.text)}</p><button type="button" class="btn ghost full" data-close>${T("سد")}</button>`, { emo: '💌', tone: 'love' });
+  loadPhotos();
+}
+
+// ---------- our map (الخريطة ديالنا) ----------
+const CITIES = [['الدار البيضاء', 33.5731, -7.5898], ['الرباط', 34.0209, -6.8416], ['مراكش', 31.6295, -7.9811], ['فاس', 34.0181, -5.0078], ['طنجة', 35.7595, -5.834], ['أكادير', 30.4278, -9.5981], ['شفشاون', 35.1688, -5.2636], ['الصويرة', 31.5085, -9.7595], ['مكناس', 33.8935, -5.5473], ['ورزازات', 30.9189, -6.8934], ['مرزوكة', 31.0802, -4.0133], ['إفران', 33.5228, -5.1106], ['تطوان', 35.5889, -5.3626], ['الجديدة', 33.2316, -8.5007], ['الداخلة', 23.6848, -15.958], ['الحسيمة', 35.2517, -3.9372], ['أصيلة', 35.4652, -6.0341], ['وجدة', 34.6814, -1.9086], ['القنيطرة', 34.261, -6.5802], ['المحمدية', 33.6866, -7.383], ['تغازوت', 30.5427, -9.7089], ['أوزود', 32.0144, -6.7194]];
+const places = () => all('place').sort((a, b) => String(b.data.date || '').localeCompare(String(a.data.date || '')));
+let LEAF = null;
+function leafLoad() {
+  if (window.L && window.L.map) return Promise.resolve(window.L);
+  if (LEAF) return LEAF;
+  LEAF = new Promise((res, rej) => {
+    const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(c);
+    const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = () => res(window.L); s.onerror = () => { LEAF = null; rej(); }; document.head.appendChild(s);
+  });
+  return LEAF;
+}
+function mapScr() {
+  const P = places(), cities = new Set(P.map(x => x.data.city || x.data.name)).size;
+  return `<div class="card map-card"><div id="ourmap" class="ourmap"><div class="map-load">🗺️ ${T("كنحمل الخريطة...")}</div></div>
+    <div class="map-stat"><span>📍 <b class="num">${P.length}</b> ${T("بلايص")}</span><span>🏙️ <b class="num">${cities}</b> ${T("مدن")}</span></div></div>
+    <button class="btn full" data-act="placenew">📍 ${T("زيد بلاصة مشينا ليها")}</button>
+    <p class="muted" style="margin:0">${T("ولا ضغط على الخريطة فالبلاصة نيشان.")}</p>
+    <div class="list">${P.map(x => `<button class="card place" data-place="${x.id}">${x.data.photo || x.data.photoData ? `<span class="ph place-ph" data-pid="${x.id}"></span>` : '<span class="place-ph emo">📍</span>'}
+      <span class="pt"><b>${esc(x.data.name)}</b><span class="muted">${x.data.date ? fmtDate(x.data.date, true) : ''}${x.data.note ? ' · ' + esc(x.data.note) : ''}</span></span></button>`).join('')}</div>`;
+}
+function mapBind() {
+  const el = $('ourmap'); if (!el || el.dataset.b) return; el.dataset.b = 1;
+  leafLoad().then(L => {
+    if (!document.body.contains(el)) return;
+    el.innerHTML = '';
+    const P = places().filter(x => isFinite(x.data.lat) && isFinite(x.data.lng));
+    const m = L.map(el, { zoomControl: false, attributionControl: true }).setView([31.8, -7.1], 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(m);
+    const ic = L.divIcon({ className: 'pin', html: '<span><b>❤</b></span>', iconSize: [30, 30], iconAnchor: [15, 28] });
+    P.forEach(x => L.marker([x.data.lat, x.data.lng], { icon: ic }).addTo(m).on('click', () => placeShow(x.id)));
+    if (P.length > 1) m.fitBounds(P.map(x => [x.data.lat, x.data.lng]), { padding: [30, 30], maxZoom: 10 });
+    else if (P.length === 1) m.setView([P[0].data.lat, P[0].data.lng], 9);
+    m.on('click', e => placeForm(null, { lat: +e.latlng.lat.toFixed(5), lng: +e.latlng.lng.toFixed(5) }));
+  }).catch(() => { el.innerHTML = `<div class="map-load">📡 ${T("الخريطة خاصها الانترنت")}</div>`; });
+}
+function placeForm(p, at) {
+  const d = (p && p.data) || {}, pos = at || (d.lat ? { lat: d.lat, lng: d.lng } : null);
+  const bg = sheet(`<h2>📍 ${p ? esc(d.name) : T("بلاصة جديدة")}</h2>
+    <label>${T("فين؟")}<input id="pl-n" name="name" required value="${esc(d.name || '')}" placeholder="${T("مثلا: البحر ديال أصيلة")}"></label>
+    ${pos ? '' : `<div class="muted" style="font-size:13px">${T("ختار المدينة باش تبان فالخريطة:")}</div><div class="chips">${CITIES.map(([n, la, ln]) => `<button type="button" class="chip" data-city="${la},${ln}" data-cn="${esc(T(n))}">${esc(T(n))}</button>`).join('')}<button type="button" class="chip" data-gps="1">📡 ${T("فين أنا دابا")}</button></div>`}
+    <input type="hidden" id="pl-ll" name="ll" value="${pos ? pos.lat + ',' + pos.lng : ''}"><input type="hidden" id="pl-c" name="city" value="${esc(d.city || '')}">
+    <label>${T("إمتى؟")}<input type="date" name="date" value="${esc(d.date || todayISO())}"></label>
+    <label>${T("كلمة صغيرة (اختيارية)")}<input name="note" value="${esc(d.note || '')}"></label>
+    <label>${T("تصويرة")}<input id="pl-ph" type="file" accept="image/*"></label>
+    ${p ? `<button type="button" class="btn ghost full" data-pldel="${p.id}">✕ ${T("مسح هاد البلاصة")}</button>` : ''}`,
+    async (f, form) => {
+      const [lat, lng] = (f.ll || '').split(',').map(Number);
+      if (!isFinite(lat) || !f.ll) { toast(T("ختار المدينة ولا ضغط على الخريطة")); return false; }
+      const ph = await photoOf(form.querySelector('#pl-ph').files[0]); if (ph === null) return false;
+      put('place', Object.assign({ name: f.name, city: f.city || d.city || '', lat, lng, date: f.date, note: f.note, at: d.at || Date.now() }, ph), p ? { id: p.id } : {});
+      if (!p) { const v = ME(); notifyPartner(() => `📍 ${T(g(v, "{0} زاد بلاصة للخريطة ديالكم: {1}", "{0} زادت بلاصة للخريطة ديالكم: {1}"), nm(v), f.name)}`); }
+    }, T("حفظ"));
+  bg.addEventListener('click', e => {
+    const c = e.target.closest('[data-city]'); if (c) { bg.querySelectorAll('[data-city]').forEach(x => x.classList.toggle('on', x === c)); bg.querySelector('#pl-ll').value = c.dataset.city; bg.querySelector('#pl-c').value = c.dataset.cn; const n = bg.querySelector('#pl-n'); if (!n.value) n.value = c.dataset.cn; }
+    if (e.target.closest('[data-gps]')) navigator.geolocation && navigator.geolocation.getCurrentPosition(p2 => { bg.querySelector('#pl-ll').value = p2.coords.latitude.toFixed(5) + ',' + p2.coords.longitude.toFixed(5); toast(T("لقيت البلاصة ✓")); }, () => toast(T("ما قدرتش نعرف فين نتا")));
+    const dl = e.target.closest('[data-pldel]'); if (dl) { del(dl.dataset.pldel); close(); render(); }
+  });
+}
+function placeShow(id) {
+  const x = get(id); if (!x) return;
+  popup(`${x.data.photo || x.data.photoData ? `<div class="ph" data-pid="${x.id}" style="height:220px;margin:0 0 8px;border-radius:18px;overflow:hidden"></div>` : '<div class="pop-big">📍</div>'}
+    <h2 style="text-align:center;margin:4px 0">${esc(x.data.name)}</h2><div class="pop-from">${x.data.date ? fmtDate(x.data.date, true) : ''}${x.data.city && x.data.city !== x.data.name ? ' · ' + esc(x.data.city) : ''}</div>
+    ${x.data.note ? `<p class="pop-txt">${esc(x.data.note)}</p>` : ''}
+    <button type="button" class="btn ghost full" data-pledit="${x.id}">✎ ${T("بدل")}</button><button type="button" class="btn ghost full" style="margin-top:8px" data-close>${T("سد")}</button>`, { emo: '📍', tone: 'warm' });
+  const pe = document.querySelector('.pop [data-pledit]'); if (pe) pe.onclick = () => { const b = document.querySelector('.pop [data-close]'); if (b) b.click(); setTimeout(() => placeForm(x), 150); };
+  loadPhotos();
+}
+
+// ---------- monthly scoreboard (لوحة النتائج) ----------
+const ymOf = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+const tsOf = x => x.data.at || x.data.solvedAt || +new Date(x.updated_at) || 0;
+function gScore(u, ym) {
+  const o = u === ME() ? PARTNER() : ME(), inM = x => ymOf(tsOf(x)) === ym;
+  let s = 0;
+  all('guess').filter(x => x.owner === u && inM(x)).forEach(x => { const ab = get(`about:${x.data.qid}:${o}`); if (ab && ab.data.a === x.data.a) s += 1; });
+  all('gans').filter(x => x.owner === u && inM(x) && (x.data.g === 'memq' || x.data.g === 'emo')).forEach(() => s += 1);
+  all('emo').filter(x => x.data.to === u && x.data.solved && ymOf(x.data.solvedAt || 0) === ym).forEach(() => s += 2);
+  all('gdone').filter(x => x.owner === u && inM(x)).forEach(() => s += 1);
+  all('ghead').filter(x => x.owner === u && inM(x)).forEach(x => s += Math.ceil((x.data.score || 0) / 3));
+  return s;
+}
+const PRIZES = ['ماساج 15 دقيقة', 'الطبسيل اللي بغيت', 'شي حلوة', 'المواعن سيمانة', 'خرجة على حسابو', 'قهوة الصباح سيمانة'];
+const monthName = ym => new Date(ym + '-15').toLocaleDateString(LOC(), { month: 'long' });
+function prevYm() { const d = today(); d.setDate(1); d.setMonth(d.getMonth() - 1); return ymOf(d); }
+function gPrizeState() {
+  const v = ME(), o = PARTNER(); if (!o) return null;
+  const pm = prevYm(), a = gScore(v, pm), b = gScore(o, pm); if (a === b) return null;
+  const win = a > b ? v : o, lose = win === v ? o : v, pr = get(`gprize:${pm}`);
+  if (pr && pr.data.done) return null;
+  if (!pr && today().getDate() > 20) return null;
+  return { pm, win, lose, pr, a, b };
+}
+function scoreCard() {
+  const v = ME(), o = PARTNER(); if (!o) return '';
+  const ym = ymOf(Date.now()), a = gScore(v, ym), b = gScore(o, ym), lead = a === b ? '' : a > b ? v : o, P = gPrizeState();
+  let prize = '';
+  if (P) {
+    const lname = esc(nm(P.lose)), wname = esc(nm(P.win));
+    if (!P.pr) prize = P.win === v ? `<div class="sc-prize"><b>🏆 ${T("ربحتي {0}!", monthName(P.pm))} ${T(g(P.lose, "ختار شنو غادي يدير ليك {0}:", "ختار شنو غادي تدير ليك {0}:"), lname)}</b>
+        <div class="chips" style="margin-top:6px">${PRIZES.map(p => { const t = T(p === 'خرجة على حسابو' && fem(P.lose) ? 'خرجة على حسابها' : p); return `<button class="chip" data-gprize="${esc(t)}">${esc(t)}</button>`; }).join('')}<button class="chip" data-gprize="">✍️ ${T("حاجة أخرى")}</button></div></div>`
+      : `<div class="sc-prize">😅 ${T(g(P.win, "{0} ربح {1}، كيتسنى يختار شنو تدير ليه", "{0} ربحات {1}، كتسنى تختار شنو تدير ليها"), wname, monthName(P.pm))}</div>`;
+    else prize = P.lose === v ? `<div class="sc-prize"><b>🎁 ${T("عليك ل{0}: {1}", wname, esc(P.pr.data.choice))}</b><button class="btn" style="margin-top:6px;padding:7px 12px;font-size:13px" data-act="gprizedone">✓ ${T("درتها")}</button></div>`
+      : `<div class="sc-prize">🎁 ${T(g(P.lose, "{0} عليه ليك: {1}", "{0} عليها ليك: {1}"), lname, esc(P.pr.data.choice))}</div>`;
+  }
+  return `<div class="card score"><div class="row between"><b>🏆 ${T("نتيجة {0}", monthName(ym))}</b><span class="muted" style="font-size:12px">${T("الخاسر كيدير شي حاجة للرابح")}</span></div>
+    <div class="sc-row"><div class="sc-p ${lead === v ? 'lead' : ''}"><img src="${face(v)}" alt="">${lead === v ? '<i>👑</i>' : ''}<b class="num">${a}</b><span>${esc(nm(v))}</span></div><span class="sc-vs">${T("ضد")}</span>
+      <div class="sc-p ${lead === o ? 'lead' : ''}"><img src="${face(o)}" alt="">${lead === o ? '<i>👑</i>' : ''}<b class="num">${b}</b><span>${esc(nm(o))}</span></div></div>${prize}</div>`;
+}
+function gPrizePick(choice) {
+  const P = gPrizeState(); if (!P || P.win !== ME()) return;
+  const done = t => { put('gprize', { month: P.pm, win: P.win, lose: P.lose, choice: t, done: false, at: Date.now() }, { id: `gprize:${P.pm}` });
+    const v = ME(); notifyPartner(() => `🏆 ${T(g(v, "{0} ربح الشهر فالألعاب! عليك ليه: {1}", "{0} ربحات الشهر فالألعاب! عليك ليها: {1}"), nm(v), t)}`); render(); };
+  if (choice) return done(choice);
+  sheet(`<h2>🏆 ${T("شنو بغيتي؟")}</h2><label>${T("الحاجة")}<input name="t" required></label>`, f => done(f.t), T("صيفط"));
+}
+
+// ---------- the red card: occasion themes + little life ----------
+const EID = [['2027-03-10', 'fitr'], ['2027-05-16', 'adha'], ['2028-02-27', 'fitr'], ['2028-05-05', 'adha'], ['2029-02-15', 'fitr'], ['2029-04-24', 'adha']];
+function heroTheme() {
+  const st = settings(), t = todayISO(), md = s => String(s || '').length >= 10 && s.slice(5) === t.slice(5);
+  const v = ME(), o = PARTNER();
+  if (EID.some(([d]) => { const n = daysUntil(d); return n <= 0 && n >= -2; })) return ['eid', ['🏮', '✨', '🌟'], '🏮', T("عيدكم مبارك")];
+  if (ramOn()) return ['ram', ['🌙', '✨', '🏮'], '🌙', T("رمضان مبارك")];
+  if (md(st.wedding)) return ['anniv', ['🌹', '❤', '🌸'], '🌹', T("ذكرى الزواج مبروكة")];
+  if (md(st.khetba) || md(st.start)) return ['anniv', ['🌹', '❤', '🌸'], '🌹', T("ذكرى مبروكة")];
+  if ([v, o].some(u => u && md(profile(u).bday))) return ['bday', ['🎈', '🎉', '✨'], '🎂', T("عيد ميلاد سعيد")];
+  return null;
+}
+// eyes of the two cats in the "chibi + pets" pictures: [x, y, w, h, cat] in image pixels
+const EYES = { her: [281, 406, [[185, 262, 10, 8, 0], [206, 262, 10, 8, 0], [237, 322, 9, 8, 1], [257, 322, 9, 8, 1]]], him: [253, 406, [[157, 262, 10, 8, 0], [177, 262, 10, 8, 0], [209, 322, 9, 8, 1], [229, 322, 9, 8, 1]]] };
+function heroLids(src, who) {
+  const E = EYES[who]; if (!E) return ''; const [W, H, L] = E;
+  return L.map(([x, y, w, h, c]) => `<i class="lid c${c}" style="left:${x / W * 100}%;top:${y / H * 100}%;width:${w / W * 100}%;height:${h / H * 100}%;background-image:url('${src}');background-size:${W / w * 100}% ${H / h * 100}%;background-position:${x / (W - w) * 100}% ${(y - h) / (H - h) * 100}%"></i>`).join('');
+}
+function heroBind() {
+  const f = document.querySelector('.hero2 .h2-fig'); if (!f || f.dataset.b) return; f.dataset.b = 1;
+  f.addEventListener('pointerdown', e => {
+    const card = f.closest('.hero2'), r = card.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    for (let i = 0; i < 8; i++) { const h = document.createElement('span'); h.className = 'tapheart'; h.textContent = i % 3 ? '❤' : '💕';
+      h.style.cssText = `left:${x}px;top:${y}px;--dx:${(Math.random() * 120 - 60).toFixed(0)}px;--dy:${(-60 - Math.random() * 90).toFixed(0)}px;--r:${(Math.random() * 60 - 30).toFixed(0)}deg;animation-delay:${i * 40}ms;font-size:${14 + Math.random() * 12}px`;
+      card.appendChild(h); setTimeout(() => h.remove(), 1400); }
+    f.classList.remove('boop'); void f.offsetWidth; f.classList.add('boop');
+  });
+}
+
 function petForm(p) {
   const d = (p && p.data) || {};
   const bg = sheet(`<h2>${p ? '✎ ' + esc(d.name) : T("حيوان جديد")}</h2>
@@ -929,12 +1204,46 @@ const gNext = g => `<button class="btn ghost" style="padding:7px 12px;font-size:
 const gAdd = (g, l) => `<button class="btn ghost" style="padding:7px 12px;font-size:13px" data-gadd="${g}">+ ${T(l)}</button>`;
 const gBoth = (g, x, v, o, show) => { const a = gAns(g, x.k, v), b = gAns(g, x.k, o); return `<div class="ans"><div class="a"><b>${esc(nm(v))}</b><br>${a ? show(a.data.a) : '—'}</div><div class="a ${a ? '' : 'blur'}"><b>${esc(nm(o))}</b><br>${b ? (a ? show(b.data.a) : T("مخبي حتى تجاوب")) : T(g2(o, "مازال ما جاوب", "مازال ما جاوبات"))}</div></div>`; };
 const g2 = (id, m, f) => g(id, m, f);
+// short line on each tile + how to play (shown on the game page, and on a long press of the tile)
+const GDESC = {
+  know: ['خمن الأجوبة ديال الآخر', 'كل واحد كيجاوب على أسئلة على راسو، والآخر كيخمن شنو جاوب. كل تخمين صحيح +1 فالنتيجة.'],
+  who: ['واش كتفقو على بعضياتكم؟', 'كيبان سؤال بحال "شكون فينا كيتأخر كثر؟". كل واحد كيختار بوحدو، ومن بعد كتشوفو واش تفقتو.'],
+  wyr: ['واش عندكم نفس الذوق؟', 'جوج اختيارات، كل واحد كيختار اللي عجبو، والجواب ديال الآخر كيبان غير ملي تجاوب.'],
+  fin: ['كملو الجملة بطريقتكم', 'كتبان بداية جملة، كل واحد كيكملها بطريقتو، ومن بعد تقدرو تحفظوها كذكرى فقصتنا.'],
+  memq: ['واش عاقلين على ذكرياتكم؟', 'التطبيق كيسولك على نهار من الذكريات ديالكم، وختار شنو وقع داك النهار. الجواب الصحيح +1.'],
+  chal: ['تحدي جديد كل سيمانة', 'كل سيمانة كاين تحدي ديروه بجوج. ملي تكملوه علمو ✓، وكل واحد كياخد +1.'],
+  emo: ['الأفلام والبلايص بالإيموجي', 'خمن الفيلم ولا البلاصة من الإيموجي، ولا صيفط لغز من عندك للآخر. اللغز اللي تعرفو كيعطيك +2.'],
+  head: ['وصف ليا الكلمة فـ60 ثانية', 'حط التيليفون فوق راسك، والآخر كيوصف ليك الكلمة بلا ما يقولها. عندك 60 ثانية باش تعرف أكثر من كلمة.']
+};
+function gInfo(k) {
+  const G = GAMES.find(x => x[0] === k); if (!G) return;
+  popup(`<div class="pop-big">${G[1]}</div><h2 style="text-align:center;margin:4px 0">${T(G[2])}</h2><p class="pop-txt">${T(GDESC[k][1])}</p>
+    <button type="button" class="btn full" data-gopen="${k}">▶ ${T("يلاه نلعبو")}</button><button type="button" class="btn ghost full" style="margin-top:8px" data-close>${T("سد")}</button>`, { emo: G[1], tone: 'warm' });
+  const b = document.querySelector('.pop [data-gopen]'); if (b) b.onclick = () => { const c = document.querySelector('.pop [data-close]'); if (c) c.click(); gOpen(k); };
+}
+function gOpen(k) {
+  const n = gNight(), v = ME();
+  if (n && n.due && n.picker === v) { put('gnight', { game: k, by: v, at: Date.now(), day: todayISO() }); const G = GAMES.find(y => y[0] === k); notifyPartner(() => `🎮 ${T(g2(v, "{0} اختار نلعبو: {1}", "{0} اختارت نلعبو: {1}"), nm(v), T(G[2]))}`); }
+  S.game = k; S.lastGuess = null; S.memPick = null; S.tab = 'play'; scrollTo(0, 0); render();
+}
+function gTileBind() {
+  document.querySelectorAll('.gcard2').forEach(el => { if (el.dataset.b) return; el.dataset.b = 1; let tm = null;
+    el.addEventListener('pointerdown', () => { tm = setTimeout(() => { tm = 'long'; gInfo(el.dataset.gopen); }, 500); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => { if (tm && tm !== 'long') clearTimeout(tm); }));
+    el.addEventListener('click', e => { e.stopPropagation(); if (tm === 'long') { tm = null; return; } tm = null; gOpen(el.dataset.gopen); });
+    el.addEventListener('contextmenu', e => e.preventDefault()); });
+}
 function gamesScr() {
-  const o = PARTNER(), cur = S.game || 'know';
-  const tiles = `<div class="gtiles">${GAMES.map(([k, ic, l]) => `<button class="gtile ${cur === k ? 'on' : ''}" data-game="${k}"><span>${ic}</span><b>${T(l)}</b></button>`).join('')}</div>`;
-  if (!o && cur !== 'emo') return `<h2>🎯 ${T("نلعبو")}</h2>${tiles}${pairWaiting()}`;
-  const body = { know: () => quizCard() + myCqList(), who: gWho, wyr: gWyr, fin: gFin, memq: gMemq, chal: gChal, emo: gEmo, head: gHead }[cur]();
-  return `<h2>🎯 ${T("نلعبو")}</h2>${gNightCard()}${tiles}${body}`;
+  const o = PARTNER(), cur = S.game, n = o && gNight(), myTurn = n && n.due && n.picker === ME();
+  if (!cur) return `<h2>🎯 ${T("نلعبو")}</h2>${o ? scoreCard() + gNightCard() : ''}
+    <div class="ggrid">${GAMES.map(([k, ic, l]) => `<div class="gcard2 ${myTurn ? 'pick' : ''}" role="button" tabindex="0" data-gopen="${k}"><span class="gc-ic">${ic}</span><b>${T(l)}</b><span class="muted">${T(GDESC[k][0])}</span></div>`).join('')}</div>
+    <p class="muted" style="text-align:center;margin:0;font-size:12.5px">${T("ضغط مطول على شي لعبة باش تشوف كيفاش كتلعب")}</p>`;
+  const G = GAMES.find(x => x[0] === cur) || GAMES[0];
+  const head = `<div class="row" style="gap:8px"><button class="iconb" data-game="" aria-label="${T("رجوع")}">${LANG === 'en' ? '←' : '→'}</button><h2>${G[1]} ${T(G[2])}</h2></div>
+    <details class="card ghow"><summary>💡 ${T("كيفاش كنلعبو؟")}</summary><p>${T(GDESC[G[0]][1])}</p></details>`;
+  if (!o && cur !== 'emo') return head + pairWaiting();
+  const body = { know: () => quizCard() + myCqList(), who: gWho, wyr: gWyr, fin: gFin, memq: gMemq, chal: gChal, emo: gEmo, head: gHead }[G[0]]();
+  return head + body;
 }
 function gWho() {
   const v = ME(), o = PARTNER(), x = gCur('who'), a = gAns('who', x.k, v), b = gAns('who', x.k, o);
@@ -1007,7 +1316,7 @@ function gAddSheet(g) {
 }
 function gHandle(d, t) {
   const v = ME(), o = PARTNER();
-  if (d.game) { S.game = d.game; S.lastGuess = null; S.memPick = null; return true; }
+  if (d.game !== undefined) { S.game = d.game || null; S.lastGuess = null; S.memPick = null; scrollTo(0, 0); return true; }
   if (d.gnext) { S.gOff = Object.assign({}, S.gOff, { [d.gnext]: ((S.gOff || {})[d.gnext] || 0) + 1 }); S.memPick = null; return true; }
   if (d.ghead) { headPlay(d.ghead); return 'stop'; }
   if (d.gpick) { put('gnight', { game: d.gpick, by: v, at: Date.now(), day: todayISO() }); S.tab = 'play'; S.game = d.gpick; scrollTo(0, 0);
@@ -1076,7 +1385,8 @@ function gNightCard(home) {
   const n = gNight(); if (!n) return ''; const v = ME(), o = PARTNER();
   if (!n.due) return home ? '' : `<div class="card gnight"><b>🎮 ${T("اللعبة الجاية")}</b><div class="muted" style="font-size:13px">${n.nextIn <= 1 ? T("غدا") : T("بعد {0}", dysT(n.nextIn))} · ${n.picker === v ? T("الدور عليك تختار") : T(g(o, "الدور على {0} يختار", "الدور على {0} تختار"), esc(nm(o)))}</div>
     ${n.list.length ? `<div class="list" style="gap:4px;margin-top:8px;font-size:13.5px">${n.list.slice(0, 4).map(x => { const G = GAMES.find(y => y[0] === x.data.game) || GAMES[0]; return `<div class="row between"><span>✓ ${G[1]} ${T(G[2])}</span><span class="muted">${esc(nm(x.data.by))} · ${fmtDate(x.data.day)}</span></div>`; }).join('')}</div>` : ''}</div>`;
-  if (n.picker === v) return `<div class="card gnight due"><b>🎮 ${T("وقت اللعب! الدور عليك تختار")}</b><div class="chips" style="margin-top:8px">${GAMES.map(([k, ic, l]) => `<button class="chip" data-gpick="${k}">${ic} ${T(l)}</button>`).join('')}</div></div>`;
+  if (n.picker === v) return home ? `<button class="card gnight due playbtn" data-tab="play"><span class="pi">🎮</span><span class="pt"><b>${T("وقت اللعب! الدور عليك تختار")}</b><span class="muted">${T("ضغط وختار اللعبة")}</span></span></button>`
+    : `<div class="card gnight due"><b>🎮 ${T("وقت اللعب! الدور عليك تختار")}</b><div class="muted" style="font-size:13px">${T("ختار شي لعبة من تحت 👇")}</div></div>`;
   return `<div class="card gnight due"><b>🎮 ${T("وقت اللعب!")}</b><div class="muted" style="font-size:13px">${T(g(o, "الدور على {0} يختار اللعبة", "الدور على {0} تختار اللعبة"), esc(nm(o)))}</div><button class="btn ghost" style="margin-top:8px;padding:7px 12px;font-size:13px" data-sig="${esc('🎮 ' + T("يلاه نلعبو! ختار اللعبة"))}">🔔 ${T("فكرو")}</button></div>`;
 }
 const HEADG = ['head', '🤳', 'التيليفون فوق راسك'];
@@ -1155,6 +1465,10 @@ function us(hub) {
   sec.rem = { ic: '✅', t: T("الطلبات والعادات"), sub: T("شنو خاص كل واحد يدير"), tab: 'rem' };
   sec.occ = { ic: '🎉', t: T("المناسبات"), sub: (() => { const u = upcomingOcc()[0]; return u ? `${u[2]} ${esc(u[0])} · ${u[1] === 0 ? T("اليوم") : T("بعد {0}", dysT(u[1]))}` : T("الذكرى، أعياد الميلاد…"); })(), html: occScr };
   sec.dates = { ic: '❤️', t: T("التواريخ ديالنا"), sub: togetherText(settings()), act: 'together' };
+  sec.shop = { ic: '🛒', t: T("التقضية"), sub: (n => n ? T("{0} حوايج خاصين", n) : T("ما خاصنا والو"))(all('shop').filter(x => !x.data.d).length), html: shopScr };
+  sec.menu = { ic: '🍲', t: T("منيو السيمانة"), sub: (m => m ? T("اليوم: {0}", esc(m.data.t)) : T("شنو نطيبو اليوم؟"))(mealOf(todayISO())), html: menuScr };
+  sec.caps = { ic: '📮', t: T("رسائل للمستقبل"), sub: (n => n ? T("{0} رسائل كتسناك", n) : T("رسالة ما تتحلش حتى لنهار معين"))(capsFor(ME()).filter(x => !x.data.openedAt).length), html: capsScr };
+  sec.map = { ic: '🗺️', t: T("الخريطة ديالنا"), sub: T("{0} بلايص مشينا ليهم", places().length), html: mapScr };
   const cur = sec[S.usSec];
   if (cur) return `<div class="row" style="gap:8px"><button class="iconb" data-sec="" aria-label="${T("رجوع")}">${LANG === 'en' ? '←' : '→'}</button><h2>${cur.ic} ${cur.t}</h2></div>${cur.html()}`;
   const H = HUB_T[hub] || HUB_T.house, keys = HUB[hub] || HUB.house;
@@ -1221,9 +1535,9 @@ function bellSheet() {
 function moodSheet() {
   const pv = profile(ME());
   const bg = sheet(`<h2>${T("المود ديال النهار")}</h2>
-    <div class="moods" style="margin-top:8px">${MOODS.map(m => `<button type="button" class="${pv.mood === m ? 'on' : ''}" data-mood="${m}"><span class="e">${MIC[m]}</span>${T(m)}</button>`).join('')}</div>
+    <div class="moods" style="margin-top:8px">${MOODS.map(m => `<button type="button" class="${pv.mood === m ? 'on' : ''}" data-mood="${m}"><span class="e">${MIC[m]}</span>${moodT(ME(), m)}</button>`).join('')}</div>
     <h2 style="margin-top:14px">${T("دابا أنا...")}</h2>
-    <div class="moods" style="margin-top:8px">${NOW.map(m => `<button type="button" class="${pv.now === m ? 'on' : ''}" data-now="${m}"><span class="e">${MIC[m]}</span>${T(m)}</button>`).join('')}</div>
+    <div class="moods" style="margin-top:8px">${NOW.map(m => `<button type="button" class="${pv.now === m ? 'on' : ''}" data-now="${m}"><span class="e">${MIC[m]}</span>${moodT(ME(), m)}</button>`).join('')}</div>
     ${PARTNER() ? `<p class="muted" style="margin:8px 0 0">${T(g(PARTNER(), "{0} كيوصلو إشعار ملي تبدل.", "{0} كيوصلها إشعار ملي تبدل."), esc(nm(PARTNER())))}</p>` : ''}`, null);
   bg.addEventListener('click', e => { const b = e.target.closest('[data-mood],[data-now]'); if (!b) return; close(); setMood(b.dataset.mood, b.dataset.now); render(); });
 }
@@ -1242,11 +1556,11 @@ function render() {
   const scr = { home, love: () => loveScr() + `<h3 style="margin:6px 0 -4px">${T("كذلك فحبنا")}</h3>` + us('love').replace(/^<h2>.*?<\/p>/, ''), rem: todoScr, play: gamesScr, gift: gifts, mem: memories, us: () => us(Object.keys(HUB).find(h => HUB[h].includes(S.usSec)) || S.hub), house: () => us('house'), story: () => us('story'), me: () => us('me') }[S.tab]();
   const sw = !CLOUD ? `<div class="who" role="group" aria-label="${T("شوف التطبيق من تيليفون")}">${DB.members.map(m => `<button class="${S.demoMe === m.user_id ? 'on' + (m.gender === 'f' ? ' h' : '') : ''}" data-demo="${m.user_id}">${esc(m.name)}</button>`).join('')}</div>` : `<span class="sync ${S.sync}"><i></i>${S.sync === 'busy' ? T("كنزامن") : S.sync === 'err' ? T("ما تزامنش") : S.sync === 'off' ? T("بلا انترنت") : ''}</span>`;
   const v = ME(), o = PARTNER();
-  const avs = `<button class="avs" data-tab="love" aria-label="${T("حبنا")}">${[v, o].filter(Boolean).map(id => `<img src="${face(id)}" alt="${esc(nm(id))}">`).join('')}${pets().filter(petFace).map(p => `<img class="petav" src="${petFace(p)}" alt="${esc(p.data.name)}">`).join('')}</button>`;
+  const pf = pets().filter(petFace), avs = `<div class="avs"><button class="avs-in" data-tab="love" aria-label="${T("حبنا")}">${[v, o].filter(Boolean).map(id => `<img src="${face(id)}" alt="${esc(nm(id))}">`).join('')}</button>${pf.length ? `<button class="avs-in" data-go2="us:pets" aria-label="${T("الحيوانات ديالنا")}">${pf.map(p => `<img class="petav" src="${petFace(p)}" alt="${esc(p.data.name)}">`).join('')}</button>` : ''}</div>`;
   const bn = bellInfo(), badge = bn.fresh.length ? `<span class="badge num">${bn.fresh.length > 9 ? '9+' : bn.fresh.length}</span>` : (bn.week.length ? '<span class="badge dot"></span>' : '');
   app.innerHTML = `<div class="top">${avs}<div class="row" style="gap:8px"><button class="tpill" data-act="together"><span class="fl">${togetherIcon(settings())}</span><span class="tt">${esc(togetherText(settings()))}</span></button><button class="bell" data-act="bell" aria-label="${T("الإشعارات")}"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>${badge}</button></div></div>
     ${!CLOUD ? `<div class="sample"><span>${T("نسخة تجريبية: شوف من تيليفون")}</span>${sw}</div>` : (S.sync === 'err' || S.sync === 'off' ? `<div class="sample">${sw}</div>` : '')}${scr}`;
-  swpBind();
+  swpBind(); shopBind(); mapBind(); heroBind(); gTileBind();
   tabs.innerHTML = TABS.map(([k, l]) => `<button class="${tabOf() === k ? 'on' : ''} ${k === 'home' ? 'hometab' : ''}" data-tab="${k}" aria-label="${T(l)}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span>${T(l)}</span></button>`).join('');
   fab.hidden = S.tab === 'home' || S.tab === 'play' || S.tab === 'love' || (S.tab === 'rem' && (S.remTab || 'tasks') !== 'rem' && !PARTNER()) || (['us', 'house', 'story', 'me'].includes(S.tab) && !['plan', 'money', 'sunday'].includes(S.usSec)) || (S.tab === 'gift' && !PARTNER());
 }
@@ -1354,11 +1668,26 @@ function lockScreen(mode) {
 // ---------- events ----------
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.closest('.sheet') || b.closest('.lock')) return; const d = b.dataset, v = ME(), o = PARTNER();
-  if (d.tab) { S.pick = null; if (d.tab === 'us') { S.tab = S.hub || 'house'; S.usSec = ''; } else { S.tab = d.tab; if (HUB[d.tab]) { S.hub = d.tab; S.usSec = ''; } } scrollTo(0, 0); }
+  if (d.tab) { S.pick = null; if (d.tab === 'play') S.game = null; if (d.tab === 'us') { S.tab = S.hub || 'house'; S.usSec = ''; } else { S.tab = d.tab; if (HUB[d.tab]) { S.hub = d.tab; S.usSec = ''; } } scrollTo(0, 0); }
   else if ((window.__g = gHandle(d))) { if (window.__g === 'stop') return; }
   else if (d.swp) { swpFly(d.swp); return; }
   else if (d.act === 'swpreset') { all('swp').filter(x => x.owner === ME()).forEach(x => del(x.id)); }
   else if (d.petopen) { petPop(d.petopen); return; }
+  else if (d.act === 'capnew') { capForm(); return; }
+  else if (d.capopen) { capShow(d.capopen); return; }
+  else if (d.caplocked) { toast(T("مازال مقفولة 🔒")); return; }
+  else if (d.act === 'placenew') { placeForm(null); return; }
+  else if (d.place) { placeShow(d.place); return; }
+  else if (d.pledit) { return; }
+  else if (d.act === 'shopadd') { shopAdd(($('shop-in') || {}).value); }
+  else if (d.shopq) { shopAdd(d.shopq); }
+  else if (d.shop) { const x = get(d.shop); if (x) put('shop', { d: !x.data.d, by: v, dAt: Date.now() }, { id: x.id }); }
+  else if (d.act === 'shopclear') { all('shop').filter(x => x.data.d).forEach(x => del(x.id)); }
+  else if (d.meal) { mealForm(d.meal); return; }
+  else if (d.mealq) { const [day, t] = d.mealq.split('|'); mealSet(day, t); }
+  else if (d.mlike) { const x = get(d.mlike); if (x) put('meal', { likes: Object.assign({}, x.data.likes, { [v]: !(x.data.likes || {})[v] }) }, { id: x.id }); }
+  else if (d.gprize !== undefined) { gPrizePick(d.gprize); return; }
+  else if (d.act === 'gprizedone') { const P = gPrizeState(); if (P && P.pr) { put('gprize', { done: true, doneAt: Date.now() }, { id: P.pr.id }); notifyPartner(() => `🎁 ${T(g(v, "{0} دار ليك: {1} ❤", "{0} دارت ليك: {1} ❤"), nm(v), P.pr.data.choice)}`); toast(T("برافو، وفيتي بالوعد ❤")); } }
   else if (d.qa) { S.pick = null; if (d.qa === 'sig') { S.tab = 'love'; scrollTo(0, 0); } else if (d.qa === 'thank') { addThank(); return; } else if (d.qa === 'req') { S.tab = 'rem'; S.remTab = 'tasks'; render(); addTodo(); return; } else if (d.qa === 'mem') { S.tab = 'mem'; render(); addFor(); return; } }
   else if (d.act === 'me') { S.pick = null; S.tab = 'me'; S.hub = 'me'; S.usSec = ''; scrollTo(0, 0); }
   else if (d.act === 'homeall') { S.homeAll = !S.homeAll; }
@@ -1486,7 +1815,7 @@ document.addEventListener('click', async e => {
         const opts = q.a.slice(0, 3), at = Math.floor(Math.random() * 4); opts.splice(at, 0, t.trim()); data = { qid, a: at, opts, day: todayISO() }; }
       put('about', data, { id: `about:${qid}:${v}` });
       if (o) { notifyPartner(() => '🎯 ' + T(g(v, "{0} جاوب على سؤال جديد على راسو. خمن الجواب!", "{0} جاوبات على سؤال جديد على راسها. خمن الجواب!"), nm(v))); setTimeout(() => sent(T("الجواب تحفظ!"), T(g(o, "دابا {0} غادي يخمن", "دابا {0} غادي تخمن"), nm(o)) + ' 🎯'), 50); }
-    } else { put('guess', { qid, a }, { id: `guess:${qid}:${v}` }); S.lastGuess = { qid, a }; } }
+    } else { put('guess', { qid, a, at: Date.now() }, { id: `guess:${qid}:${v}` }); S.lastGuess = { qid, a }; } }
   else if (d.act === 'nextq') { S.lastGuess = null; }
   else if (d.qskip) { put('skip', { q: d.qskip }, { id: `skip:${d.qskip}:${v}`, private: true }); }
   else if (d.act === 'unskip') { all('skip').filter(x => x.owner === v).forEach(x => del(x.id)); }

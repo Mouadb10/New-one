@@ -5,6 +5,7 @@
 //  - Friday 20:00: one memory of the week → both partners
 //  - accepted repeating requests (tasks) at their time until ticked → the person who does them
 //  - weekly talk day (default Sunday) 10:00 + the evening before, outing day (default Friday) 10:00
+//  - 18:00 a pet nobody fed today, 09:00 a letter to the future that opens today, 20:00 game night when due
 // push_log stops the same notification from being sent twice.
 // ---- shared helpers (inlined so this file can be pasted in the Supabase dashboard) ----
 // Shared helpers: service-role client + Web Push sending (VAPID).
@@ -72,13 +73,13 @@ type Lang = "dar" | "ar" | "en";
 const TX: Record<Lang, Record<string, (a?: string, b?: string) => string>> = {
   dar: { start: () => "ذكرى التعارف ديالكم", khetba: () => "ذكرى الخطبة", wedding: () => "ذكرى الزواج", today: (l) => `❤ اليوم ${l}! مبروك عليكم`, tomorrow: (l) => `⏰ غدا ${l}، وجدو شي حاجة زوينة`,
     hbd: (n) => `🎂 عيد ميلاد سعيد ${n}!`, bdayToday: (n) => `🎂 اليوم عيد ميلاد ${n}، ما تنساش!`, bdayTomorrow: (n) => `🎁 غدا عيد ميلاد ${n}، واش وجدتي الهدية؟`,
-    sabah: () => "☀️ وقت أذكار الصباح", masa: () => "🌙 وقت أذكار المساء", kahf: () => "📖 اليوم الجمعة: سورة الكهف", mem: (t) => `📸 تفكرو هاد الذكرى: ${t}`, sess: (n) => `🗣️ اليوم الجلسة ديالكم! عندكم ${n} مواضيع مقيدين`, sessTom: () => "🗣️ غدا الجلسة ديالكم، قيدو المواضيع اللي بغيتو تهضرو عليها", out: () => "🚶 اليوم الخرجة ديالكم ❤", task: (n, t) => `💌 تذكير بحب من ${n}: ${t}` },
+    sabah: () => "☀️ وقت أذكار الصباح", masa: () => "🌙 وقت أذكار المساء", kahf: () => "📖 اليوم الجمعة: سورة الكهف", mem: (t) => `📸 تفكرو هاد الذكرى: ${t}`, sess: (n) => `🗣️ اليوم الجلسة ديالكم! عندكم ${n} مواضيع مقيدين`, sessTom: () => "🗣️ غدا الجلسة ديالكم، قيدو المواضيع اللي بغيتو تهضرو عليها", out: () => "🚶 اليوم الخرجة ديالكم ❤", task: (n, t) => `💌 تذكير بحب من ${n}: ${t}`, pet: (n) => `🐾 حتى واحد ما عطا ل${n} ياكل اليوم! 🍽️`, cap: (n) => `📬 الرسالة اللي خلا ليك ${n} تحلات اليوم!`, capF: (n) => `📬 الرسالة اللي خلات ليك ${n} تحلات اليوم!`, game: () => "🎮 وقت اللعب! شوفو شكون عليه الدور يختار اللعبة" },
   ar: { start: () => "ذكرى تعارفكما", khetba: () => "ذكرى الخطبة", wedding: () => "ذكرى الزواج", today: (l) => `❤ اليوم ${l}! مبارك عليكما`, tomorrow: (l) => `⏰ غدًا ${l}، جهّزا شيئًا جميلًا`,
     hbd: (n) => `🎂 عيد ميلاد سعيد يا ${n}!`, bdayToday: (n) => `🎂 اليوم عيد ميلاد ${n}، لا تنسَ!`, bdayTomorrow: (n) => `🎁 غدًا عيد ميلاد ${n}، هل جهّزت الهدية؟`,
-    sabah: () => "☀️ وقت أذكار الصباح", masa: () => "🌙 وقت أذكار المساء", kahf: () => "📖 اليوم الجمعة: سورة الكهف", mem: (t) => `📸 تذكّرا هذه الذكرى: ${t}`, sess: (n) => `🗣️ اليوم جلستكما! لديكما ${n} مواضيع`, sessTom: () => "🗣️ غدًا جلستكما، دوّنا المواضيع التي تريدان الحديث عنها", out: () => "🚶 اليوم نزهتكما ❤", task: (n, t) => `💌 تذكير بحب من ${n}: ${t}` },
+    sabah: () => "☀️ وقت أذكار الصباح", masa: () => "🌙 وقت أذكار المساء", kahf: () => "📖 اليوم الجمعة: سورة الكهف", mem: (t) => `📸 تذكّرا هذه الذكرى: ${t}`, sess: (n) => `🗣️ اليوم جلستكما! لديكما ${n} مواضيع`, sessTom: () => "🗣️ غدًا جلستكما، دوّنا المواضيع التي تريدان الحديث عنها", out: () => "🚶 اليوم نزهتكما ❤", task: (n, t) => `💌 تذكير بحب من ${n}: ${t}`, pet: (n) => `🐾 لم يُطعِم أحدٌ ${n} اليوم! 🍽️`, cap: (n) => `📬 رسالة ${n} المقفلة فُتحت اليوم!`, capF: (n) => `📬 رسالة ${n} المقفلة فُتحت اليوم!`, game: () => "🎮 وقت اللعب! من دوره يختار اللعبة؟" },
   en: { start: () => "the anniversary of the day you met", khetba: () => "your engagement anniversary", wedding: () => "your wedding anniversary", today: (l) => `❤ Today is ${l}! Congratulations`, tomorrow: (l) => `⏰ Tomorrow is ${l}, plan something nice`,
     hbd: (n) => `🎂 Happy birthday ${n}!`, bdayToday: (n) => `🎂 It's ${n}'s birthday today, don't forget!`, bdayTomorrow: (n) => `🎁 ${n}'s birthday is tomorrow, got the gift?`,
-    sabah: () => "☀️ Time for the morning adhkar", masa: () => "🌙 Time for the evening adhkar", kahf: () => "📖 It's Friday: Surat Al-Kahf", mem: (t) => `📸 Remember this one? ${t}`, sess: (n) => `🗣️ Your weekly talk is today! ${n} topics noted`, sessTom: () => "🗣️ Your weekly talk is tomorrow, note what you want to talk about", out: () => "🚶 It's your outing day ❤", task: (n, t) => `💌 A loving reminder from ${n}: ${t}` },
+    sabah: () => "☀️ Time for the morning adhkar", masa: () => "🌙 Time for the evening adhkar", kahf: () => "📖 It's Friday: Surat Al-Kahf", mem: (t) => `📸 Remember this one? ${t}`, sess: (n) => `🗣️ Your weekly talk is today! ${n} topics noted`, sessTom: () => "🗣️ Your weekly talk is tomorrow, note what you want to talk about", out: () => "🚶 It's your outing day ❤", task: (n, t) => `💌 A loving reminder from ${n}: ${t}`, pet: (n) => `🐾 Nobody has fed ${n} today! 🍽️`, cap: (n) => `📬 ${n}'s locked letter opens today!`, capF: (n) => `📬 ${n}'s locked letter opens today!`, game: () => "🎮 Game time! Whose turn is it to pick?" },
 };
 
 Deno.serve(async (req) => {
@@ -87,7 +88,7 @@ Deno.serve(async (req) => {
   const { data: members } = await admin.from("members").select("user_id,couple_id,name,gender");
   const byCouple: Record<string, { user_id: string; name: string; gender: string }[]> = {};
   for (const m of members || []) (byCouple[m.couple_id] ||= []).push(m);
-  const { data: items } = await admin.from("items").select("couple_id,id,owner,kind,data").in("kind", ["reminder", "settings", "profile", "mem", "topic", "task", "tdone"]).eq("deleted", false);
+  const { data: items } = await admin.from("items").select("couple_id,id,owner,kind,data").in("kind", ["reminder", "settings", "profile", "mem", "topic", "task", "tdone", "pet", "cap", "gnight"]).eq("deleted", false);
   const langOf: Record<string, Lang> = {};
   for (const it of items || []) if (it.kind === "profile" && it.data && TX[it.data.lang as Lang]) langOf[it.owner] = it.data.lang;
   const tx = (u: string) => TX[langOf[u] || "dar"];
@@ -157,6 +158,29 @@ Deno.serve(async (req) => {
       const pick = list[wk % list.length];
       if (await once(`m:${c}:${now.day}`)) sent += await pushEach((byCouple[c] || []).map((x) => x.user_id), (t) => t.mem(pick.t), "mem-week");
     }
+  }
+  // 18:00: a pet nobody fed today (no morning or evening food ticked) → both partners
+  if (dueNow(now, "18:00")) {
+    const { data: care } = await admin.from("items").select("id").eq("kind", "pcare").like("id", `%:${now.day}:%`).eq("deleted", false);
+    const fed = new Set((care || []).filter((x) => /:(am|pm)$/.test(x.id)).map((x) => x.id.split(":")[1]));
+    for (const it of items || []) {
+      if (it.kind !== "pet" || fed.has(it.id) || ((it.data?.off || []).includes("am") && (it.data?.off || []).includes("pm"))) continue;
+      if (await once(`pet:${it.id}:${now.day}`)) sent += await pushEach((byCouple[it.couple_id] || []).map((m) => m.user_id), (t) => t.pet(it.data?.name || ""), "pet-" + it.id);
+    }
+  }
+  // 09:00: a letter to the future opens today → the person it is for
+  if (dueNow(now, "09:00")) for (const it of items || []) {
+    if (it.kind !== "cap" || it.data?.open !== now.day || it.data?.openedAt) continue;
+    const by = (byCouple[it.couple_id] || []).find((m) => m.user_id === it.owner);
+    if (await once(`cap:${it.id}`)) sent += await pushEach([it.data.to], (t) => (by?.gender === "f" ? t.capF : t.cap)(by?.name || ""), "cap");
+  }
+  // 20:00: game night is due (every N days, default 3) → both partners
+  if (dueNow(now, "20:00")) for (const it of items || []) {
+    if (it.kind !== "settings") continue;
+    const N = it.data?.gameEvery ?? 3; if (!N) continue;
+    const last = (items || []).filter((x) => x.kind === "gnight" && x.couple_id === it.couple_id).map((x) => x.data?.day || "").sort().pop();
+    const since = last ? Math.round((Date.parse(now.day) - Date.parse(last)) / 864e5) : N;
+    if (since >= N && await once(`game:${it.couple_id}:${now.day}`)) sent += await pushEach((byCouple[it.couple_id] || []).map((m) => m.user_id), (t) => t.game(), "game");
   }
   // keep the log small
   await admin.from("push_log").delete().lt("sent_at", new Date(Date.now() - 40 * 864e5).toISOString());
