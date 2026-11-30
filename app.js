@@ -1,0 +1,824 @@
+/* حْنا – private app for a couple. Local-first: every change is saved on the phone right away,
+   then synced through Supabase so both partners see it live. Without config.js values it runs
+   in demo mode (one phone, a switch to see both sides). */
+(() => {
+'use strict';
+
+// ---------- language ----------
+// Darija is the source text; window.HNA_I18N holds the Arabic (ar) and English (en) versions keyed by the Darija string.
+const LANGS = [['dar', 'الدارجة'], ['ar', 'العربية'], ['en', 'English']];
+let LANG = 'dar';
+try { LANG = localStorage.getItem('hna.lang') || 'dar'; } catch (e) { /* default */ }
+const I18N = window.HNA_I18N || {};
+const T = (s, ...a) => { let r = LANG !== 'dar' && I18N[LANG] ? I18N[LANG][s] : null; if (r == null) r = s; return a.length ? r.replace(/\{(\d)\}/g, (_, i) => a[i]) : r; };
+const LOC = () => LANG === 'en' ? 'en-GB' : 'ar-MA';
+function applyLang() { document.documentElement.lang = LANG === 'en' ? 'en' : 'ar'; document.documentElement.dir = LANG === 'en' ? 'ltr' : 'rtl'; }
+function withLang(l, fn) { const p = LANG; LANG = l || 'dar'; try { return fn(); } finally { LANG = p; } }
+applyLang();
+
+// ---------- utils ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2));
+const pad = n => String(n).padStart(2, '0');
+const isoDay = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const dayStart = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const todayISO = () => isoDay(new Date());
+const daysUntil = s => Math.round((dayStart(s) - today()) / 864e5);
+const hm = () => new Date().toTimeString().slice(0, 5);
+const fmtDate = (s, year) => s ? dayStart(s).toLocaleDateString(LOC(), year ? { day: 'numeric', month: 'long', year: 'numeric' } : { day: 'numeric', month: 'long' }) : '—';
+const relDay = n => n === 0 ? T("اليوم") : n === 1 ? T("غدا") : n < 0 ? T("فات ب {0} يام", -n) : T("بقا {0} يام", n);
+function nextYearly(s) { if (!s) return null; const d = dayStart(s), t = today(); let n = new Date(t.getFullYear(), d.getMonth(), d.getDate()); if (n < t) n.setFullYear(n.getFullYear() + 1); return Math.round((n - t) / 864e5); }
+function since(s) {
+  const a = dayStart(s), t = today();
+  let y = t.getFullYear() - a.getFullYear(), m = t.getMonth() - a.getMonth(), d = t.getDate() - a.getDate();
+  if (d < 0) { m--; d += new Date(t.getFullYear(), t.getMonth(), 0).getDate(); }
+  if (m < 0) { y--; m += 12; }
+  return { y, m, d, total: Math.round((t - a) / 864e5) };
+}
+// next date (YYYY-MM-DD) a reminder happens, on or after today
+function nextOcc(r) {
+  if (!r.date) return null;
+  const d = dayStart(r.date), t = today();
+  if (r.rep === 'once' || d >= t) return r.date;
+  const x = new Date(d);
+  if (r.rep === 'day') return todayISO();
+  if (r.rep === 'week') { while (x < t) x.setDate(x.getDate() + 7); return isoDay(x); }
+  if (r.rep === 'month') { while (x < t) x.setMonth(x.getMonth() + 1); return isoDay(x); }
+  if (r.rep === 'year') { while (x < t) x.setFullYear(x.getFullYear() + 1); return isoDay(x); }
+  return r.date;
+}
+const REP = { once: 'مرة وحدة', day: 'كل نهار', week: 'كل سيمانة', month: 'كل شهر', year: 'كل عام' };
+
+// ---------- content ----------
+const MIC = { 'فرحان': '😊', 'مزيان': '😌', 'متحمس': '🤩', 'عيان': '😩', 'حزين': '😢', 'مقلق': '😠', 'مشتاق ليك': '🥰', 'مريض شوية': '🤒',
+  'مشغول فالخدمة': '💼', 'فالطريق للدار': '🚗', 'كنفكر فيك': '💭', 'ناعس': '😴', 'كناكل': '🍽', 'فالدار': '🏠' };
+const MOODS = ['فرحان', 'مزيان', 'متحمس', 'عيان', 'حزين', 'مقلق', 'مشتاق ليك', 'مريض شوية'];
+const NOW = ['مشغول فالخدمة', 'فالطريق للدار', 'كنفكر فيك', 'ناعس', 'كناكل', 'فالدار', 'مشتاق ليك', 'مقلق'];
+const mi = m => m ? (MIC[m] || '💬') + ' ' + T(m) : '—';
+const SIGNALS = ['❤ كنفكر فيك', '🫂 محتاجك', '🏠 أجي عندي', '📞 عيط ليا', '😘 بوسة', '🥺 توحشتك', '🍽 العشا واجد', '🚗 راني جاي', '🤲 دعي معايا', '😴 تصبح على خير', '☕ نشربو قهوة؟', '😤 أنا مقلق، طمني'];
+const NOTES = ['صباح الخير يا أحلى حاجة فحياتي ☀️', 'الله يحفظك ليا ويخليك ليا', 'توحشتك بزاف، رجع بكري', 'انت السبب ديال الضحكة ديالي اليوم', 'الله يعطيك الصحة فالخدمة، كنفكر فيك',
+  'شكرا على كل حاجة كديرها ليا', 'كنبغيك اليوم كثر من البارح', 'ما تنساش تاكل مزيان 😄', 'نتلاقاو فالعشية؟ عندي ليك مفاجأة', 'تصبح على خير، الله يجمعنا فالجنة 🤲'];
+const QUESTIONS = ['فين بغيتي نمشيو فالعطلة الجاية؟', 'شنو أكثر حاجة كتفرحك فيا؟', 'شنو الماكلة اللي بغيتيني نطيبها ليك؟', 'شنو الحلم اللي بغيتي نحققوه بجوج؟',
+  'شنو أحسن ذكرى عندك معايا؟', 'شنو الحاجة اللي بغيتيني نديرها كثر؟', 'إلا ربحنا مليون، شنو أول حاجة نديرو؟', 'شنو الأغنية اللي كتفكرك فيا؟',
+  'شنو العادة ديالي اللي كتضحكك؟', 'كيفاش بغيتي يكون نهار الجمعة المثالي ديالنا؟', 'شنو الحاجة اللي تعلمتيها مني؟', 'فين كتشوفنا من هنا 5 سنين؟',
+  'شنو أكثر حاجة كتريحك ملي تكون عيان؟', 'شنو الهدية اللي عمرك نسيتيها؟', 'شنو الحاجة الصغيرة اللي كدير ليك نهارك مزيان؟', 'شنو البلاصة اللي بغيتي نرجعو ليها؟',
+  'شنو الحاجة اللي بغيتي نتعلموها بجوج؟', 'شكون فينا كيطيب أحسن؟ علاش؟', 'شنو أول حاجة عجباتك فيا؟', 'شنو الحاجة اللي كتخليك تحس بلي كنبغيك؟'];
+const IDEAS = ['نطيبو عشا جديد بجوج', 'تمشية فالكورنيش مع الغروب', 'ليلة فيلم فالدار مع البوبكورن', 'نزورو مدينة قريبة نهار واحد', 'ناكلو فبلاصة عمرنا ما جربناها',
+  'نكتبو رسالة لبعضياتنا ونقراوها', 'بيكنيك فالغابة', 'نلعبو لعبة ديال الأسئلة', 'نشوفو التصاور القدام ديالنا', 'نخرجو نفطرو برا الصباح بكري', 'نديرو رياضة بجوج', 'نزورو العائلة بجوج ونجيبو حلوى'];
+const QUIZ = [
+  { id: 'food', q: 'شنو الماكلة المفضلة؟', a: ['الطاجين', 'البسطيلة', 'الكسكس', 'الحريرة'] },
+  { id: 'color', q: 'شنو اللون المفضل؟', a: ['الحمر', 'الزرق', 'الكحل', 'الأخضر'] },
+  { id: 'trip', q: 'فين بغا يسافر أكثر؟', a: ['تركيا', 'مرزوكة', 'مكة', 'أوروبا'] },
+  { id: 'angry', q: 'شنو كيدير ملي يكون مقلق؟', a: ['كيسكت', 'كيخرج يتمشى', 'كياكل', 'كينعس'] },
+  { id: 'morning', q: 'الصباح كيبدا ب...', a: ['قهوة', 'أتاي', 'التيليفون', 'الرياضة'] },
+  { id: 'gift', q: 'شنو الهدية اللي كتفرحو أكثر؟', a: ['حاجة مكتوبة باليد', 'حاجة غالية', 'خرجة', 'مفاجأة صغيرة'] },
+  { id: 'season', q: 'الفصل المفضل؟', a: ['الصيف', 'الشتا', 'الربيع', 'الخريف'] },
+  { id: 'night', q: 'السهرة المثالية؟', a: ['فيلم فالدار', 'عشا برا', 'العائلة', 'النعاس بكري'] },
+  { id: 'sweet', q: 'الحلوى المفضلة؟', a: ['الشباكية', 'كعب غزال', 'الشوكولا', 'الآيس كريم'] },
+  { id: 'fear', q: 'شنو أكثر حاجة كيخاف منها؟', a: ['الظلام', 'الحشرات', 'الطيارة', 'الوحدة'] },
+  { id: 'drink', q: 'المشروب المفضل؟', a: ['أتاي بالنعناع', 'عصير الليمون', 'قهوة نص نص', 'الما'] },
+  { id: 'weekend', q: 'الويكاند المثالي؟', a: ['النعاس حتى للظهر', 'خرجة للبحر', 'زيارة العائلة', 'الدار والفيلم'] },
+  { id: 'love', q: 'كيفاش كيبين الحب أكثر؟', a: ['بالكلام', 'بالهدايا', 'بالوقت مع بعض', 'بالعناق'] },
+  { id: 'dream', q: 'شنو الحلم الكبير ديالو؟', a: ['دار كبيرة', 'السفر فالعالم', 'مشروع خاص', 'الحج'] },
+  { id: 'annoy', q: 'شنو أكثر حاجة كتقلقو؟', a: ['التأخير', 'الكذب', 'الحس', 'الجوع'] },
+  { id: 'animal', q: 'الحيوان المفضل؟', a: ['القط', 'الكلب', 'الطير', 'الحصان'] },
+  { id: 'movie', q: 'نوع الأفلام المفضل؟', a: ['الكوميديا', 'الأكشن', 'الرومانسي', 'الرعب'] },
+  { id: 'place', q: 'المدينة المفضلة فالمغرب؟', a: ['شفشاون', 'مراكش', 'أكادير', 'طنجة'] },
+  { id: 'cook', q: 'شنو كيطيب أحسن؟', a: ['الطاجين', 'الباسطا', 'البيض', 'والو 😅'] },
+  { id: 'memory', q: 'أحسن ذكرى معايا؟', a: ['أول لقاء', 'العرس', 'شي سفرة', 'نهار عادي زوين'] }];
+// options shown for a question: the answerer's own list (their own answer may be custom), else the default list
+const optsOf = (q, ab) => (ab && ab.data.opts) || q.a;
+const PEACE = ['سمح ليا 🙏', 'بغيت نهضرو بالهدوء', 'عيط ليا', 'أجي نتعانقو 🫂', 'نخرجو نتمشاو', 'كنت غالط', 'ما بغيتش ننعسو زعفانين', 'نسمحو لبعضياتنا', 'نشربو قهوة ونهضرو ☕', 'عندي ليك مفاجأة صغيرة'];
+const LISTS = ['الحوايج', 'بلايص بغينا نمشيو ليهم', 'أفلام نشوفوهم'];
+const ADHKAR = [['sabah', 'أذكار الصباح', '07:00'], ['masa', 'أذكار المساء', '18:00'], ['kahf', 'سورة الكهف نهار الجمعة', '10:00']];
+
+// ---------- config / mode ----------
+const CFG = window.HNA_CONFIG || {};
+const CLOUD = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && window.supabase);
+const sb = CLOUD ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' } }) : null;
+
+// ---------- local store ----------
+const KEY = CLOUD ? 'hna.v1' : 'hna.demo.v1';
+const blank = () => ({ items: {}, members: [], meta: { lastPull: null, dirty: {}, owner: null, couple: null, code: null, seen: 0, pin: null } });
+let DB = blank();
+try { const raw = localStorage.getItem(KEY); if (raw) DB = Object.assign(blank(), JSON.parse(raw)); } catch (e) { /* empty start */ }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { toast(T("ما قدرتش نحفظ فالتيليفون")); } }
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+// ---------- UI state ----------
+const S = { pick: null, tab: 'home', usSec: '', giftTab: 'wish', idea: null, user: null, sync: 'ok', gate: CLOUD, err: '', demoMe: 'A' };
+const ME = () => CLOUD ? (S.user && S.user.id) : S.demoMe;
+const PARTNER = () => { const m = DB.members.find(x => x.user_id !== ME()); return m ? m.user_id : null; };
+const member = id => DB.members.find(x => x.user_id === id) || { name: T("الشريك"), gender: 'f' };
+const nm = id => member(id).name;
+const fem = id => member(id).gender === 'f';
+const g = (id, m, f) => fem(id) ? f : m;              // grammar by gender
+const dear = id => g(id, T("حبيبي"), T("حبيبتي"));
+
+// ---------- items ----------
+const visible = i => !i.deleted && (!i.private || i.owner === ME());
+const all = kind => Object.values(DB.items).filter(i => i.kind === kind && visible(i));
+const get = id => { const i = DB.items[id]; return i && visible(i) ? i : null; };
+function put(kind, data, opt = {}) {
+  const id = opt.id || kind + ':' + uuid();
+  const cur = DB.items[id];
+  const it = cur ? Object.assign(cur, { data: Object.assign({}, cur.data, data), deleted: false })
+    : { id, kind, owner: ME(), private: !!opt.private, data, deleted: false };
+  it.updated_at = Date.now();
+  DB.items[id] = it; DB.meta.dirty[id] = 1; save(); scheduleSync();
+  return it;
+}
+function del(id) { const it = DB.items[id]; if (!it) return; it.deleted = true; it.updated_at = Date.now(); DB.meta.dirty[id] = 1; save(); scheduleSync(); }
+const settings = () => (get('settings') || { data: {} }).data;
+const profile = id => (get('profile:' + id) || { data: {} }).data;
+const setProfile = patch => put('profile', patch, { id: 'profile:' + ME() });
+
+// events = notifications for the partner (signals, mood changes, notes, new debts...)
+function notifyPartner(text) {
+  const to = PARTNER(); if (!to) return;
+  if (typeof text === 'function') text = withLang(profile(to).lang, text);
+  put('event', { to, text, at: Date.now() });
+  if (sb && S.user) sb.functions.invoke('notify', { body: { text } }).catch(() => {});
+}
+const inbox = () => all('event').filter(e => e.data.to === ME()).sort((a, b) => b.data.at - a.data.at);
+
+// ---------- demo data ----------
+function seedDemo() {
+  DB = blank();
+  DB.members = [{ user_id: 'A', name: 'معاد', gender: 'm' }, { user_id: 'B', name: 'إيمان', gender: 'f' }];
+  const add = (who, kind, data, opt = {}) => { const id = opt.id || kind + ':' + uuid(); DB.items[id] = { id, kind, owner: who, private: !!opt.private, data, deleted: false, updated_at: Date.now() }; };
+  const t = n => { const d = today(); d.setDate(d.getDate() + n); return isoDay(d); };
+  add('A', 'settings', { start: '2023-06-15', wedding: '2024-08-02' }, { id: 'settings' });
+  add('A', 'profile', { bday: '1997-09-21', mood: 'فرحان', now: 'مشغول فالخدمة', nowAt: '14:20', note: 'ما تنساش تشربي الما 😄', adhkar: { sabah: true, masa: true } }, { id: 'profile:A' });
+  add('B', 'profile', { bday: '1999-02-14', mood: 'مريض شوية', now: 'مشتاق ليك', nowAt: '15:05', note: 'صباح الخير، الله يعطيك الصحة فالخدمة اليوم ❤', adhkar: { sabah: true } }, { id: 'profile:B' });
+  add('A', 'reminder', { t: 'عيد ميلاد ماما ديالها', date: t(5), time: '10:00', rep: 'year' });
+  add('B', 'reminder', { t: 'نشريو الخضرة والحليب', date: t(0), time: '18:00', rep: 'once' });
+  add('A', 'reminder', { t: 'موعد الطبيب', date: t(2), time: '09:30', rep: 'once' });
+  add('A', 'reminder', { t: 'نخلصو الكرا', date: t(-20), time: '09:00', rep: 'month' });
+  add('B', 'wish', { t: 'ساك جلد بني', price: 650 });
+  add('B', 'wish', { t: 'عطر خفيف', price: 420 });
+  add('A', 'wish', { t: 'ساعة رياضية', price: 900 });
+  add('A', 'secret', { t: 'عشا فمطعم فوق البحر', price: 500 }, { private: true });
+  add('B', 'secret', { t: 'تيشورت ديال الفريق ديالو', price: 250 }, { private: true });
+  add('A', 'mem', { t: 'أول لقاء', date: '2023-06-15', n: 'قهوة فالكورنيش، وبقينا كنهضرو 3 ساعات.' });
+  add('B', 'mem', { t: 'العرس', date: '2024-08-02', n: 'أحسن نهار فحياتنا.' });
+  add('A', 'mem', { t: 'سفرة شفشاون', date: '2025-04-10', n: 'الزرقة، الشتا، والطاجين ديال الدرب.' });
+  [['الحوايج', 'حليب'], ['الحوايج', 'بيض'], ['بلايص بغينا نمشيو ليهم', 'مرزوكة'], ['بلايص بغينا نمشيو ليهم', 'إفران فالثلج'], ['أفلام نشوفوهم', 'وثائقي على الفضاء']]
+    .forEach(([list, x]) => add('A', 'li', { list, t: x, d: false }));
+  add('A', 'debt', { from: 'A', amt: 300, n: 'سلفتها للصيدلية', date: t(-9), paid: false });
+  add('B', 'debt', { from: 'B', amt: 150, n: 'خلصات عليا البنزين', date: t(-5), paid: false });
+  add('A', 'goal', { t: 'فلوس السفر للصيف', have: 3400, need: 8000 });
+  add('B', 'qa', { day: todayISO(), a: 'البحر، حيت كنرتاح فيه' }, { id: `qa:${todayISO()}:B` });
+  add('B', 'about', { qid: 'food', a: 1 }, { id: 'about:food:B' });
+  add('A', 'about', { qid: 'food', a: 2 }, { id: 'about:food:A' });
+  add('B', 'about', { qid: 'color', a: 0 }, { id: 'about:color:B' });
+  save();
+}
+if (!CLOUD && !DB.members.length) seedDemo();
+
+// ---------- toast & sheets ----------
+function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2200); }
+let sheetOpen = false;
+function sheet(html, onSave, btn = T("زيد")) {
+  const L = $('layer'); sheetOpen = true;
+  L.innerHTML = `<div class="sheet-bg"><form class="sheet">${html}<div class="row">${onSave ? `<button class="btn" type="submit" style="flex:1">${btn}</button>` : ''}<button class="btn ghost" type="button" data-close>${onSave ? T("لغي") : T("سد")}</button></div></form></div>`;
+  const bg = L.firstChild;
+  bg.addEventListener('click', e => { if (e.target === bg || e.target.hasAttribute('data-close')) close(); });
+  bg.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault(); if (!onSave) return;
+    const f = Object.fromEntries(new FormData(e.target));
+    if (await onSave(f, e.target) !== false) { close(); render(); }
+  });
+  history.pushState({ sheet: 1 }, '');
+  const first = bg.querySelector('input:not([type=checkbox]):not([type=file]),textarea'); if (first && matchMedia('(hover:hover)').matches) first.focus();
+  return bg;
+}
+function close() { if (!sheetOpen) return; sheetOpen = false; $('layer').innerHTML = ''; if (history.state && history.state.sheet) history.back(); }
+addEventListener('popstate', () => { if (sheetOpen) { sheetOpen = false; $('layer').innerHTML = ''; } });
+
+// ---------- icons ----------
+const ICONS = {
+  home: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  rem: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8S10 3 7.5 4.5 9 8 12 8zM12 8s2-5 4.5-3.5S15 8 12 8z"/>',
+  mem: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>',
+  us: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 8 1 8 5"/>'
+};
+const GLOGO = '<svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+const IMG = window.HNA_IMG || { him: 'img/him.webp', her: 'img/her.webp', himFace: 'img/him-face.webp', herFace: 'img/her-face.webp', us: 'img/us.webp' };
+const face = id => fem(id) ? IMG.herFace : IMG.himFace;
+const body = id => fem(id) ? IMG.her : IMG.him;
+function togetherText(st) {
+  if (!st.start) return T("زيد التاريخ ديالكم");
+  const s = since(st.start);
+  const yy = s.y > 1 && s.y < 11 ? T("{0} سنين", s.y) : T("{0} عام", s.y);
+  if (s.y) return s.m ? T("{0} و{1} شهر مع بعض", yy, s.m) : T("{0} مع بعض", yy);
+  if (s.m) return T("{0} شهر مع بعض", s.m);
+  return T("{0} نهار مع بعض", s.total);
+}
+// "sent!" card shown after sending something to the partner
+function sent(title, sub) {
+  const o = PARTNER(), L = document.createElement('div');
+  L.className = 'sent-bg';
+  L.innerHTML = `<div class="card glow sent"><div class="bub"><img src="${IMG.us}" alt=""></div><h2>${esc(title)}</h2>
+    <div class="made">❤ ${esc(sub || (o ? T("فرحتي النهار ديال {0}", dear(o)) : ''))}</div><button class="btn full" type="button">${T("مزيان!")}</button></div>`;
+  document.body.appendChild(L);
+  const done = () => L.remove();
+  L.querySelector('button').onclick = done; L.onclick = e => { if (e.target === L) done(); };
+  setTimeout(done, 3500);
+}
+const TABS = [['home', 'الرئيسية'], ['rem', 'التذكيرات'], ['gift', 'الهدايا'], ['mem', 'الذكريات'], ['us', 'حْنا']];
+
+// ---------- screens ----------
+function home() {
+  const v = ME(), o = PARTNER(), st = settings(), pv = profile(v), po = o ? profile(o) : {};
+  const parts = [];
+  const hr = new Date().getHours(), hi = hr < 12 ? T("صباح الخير") : hr < 18 ? T("نهارك مبروك") : T("مساء الخير");
+  parts.push(`<div><div class="muted">${hi}</div><h1 style="font-size:26px">${esc(nm(v))}${o ? ' ' + T("و") + (LANG === 'en' ? ' ' : '') + esc(nm(o)) : ''}</h1></div>`);
+  // hero: the partner's note + mood (the thing you open the app for)
+  if (o) parts.push(`<div class="card glow lovehero"><img class="cat" src="${body(o)}" alt="">
+      <span class="tag">${T("💌 كلمة من {0}", dear(o))}</span>
+      <p class="lovenote">${po.note ? esc(po.note) : T("مازال ما كتب والو اليوم")}</p>
+      <div class="moodrow"><div><span class="e">${MIC[po.mood] || '💬'}</span><span>${T("النهار")}<b>${esc(po.mood ? T(po.mood) : '—')}</b></span></div>
+        <div><span class="e">${MIC[po.now] || '💬'}</span><span><i class="num" style="font-style:normal">${T("دابا ·")} ${esc(po.nowAt || '')}</i><b>${esc(po.now ? T(po.now) : '—')}</b></span></div></div></div>`);
+  if (o) {
+    const aboutN = QUIZ.filter(q => !get(`about:${q.id}:${v}`)).length ? 1 : 0;
+    const guessN = QUIZ.filter(q => get(`about:${q.id}:${o}`) && !get(`guess:${q.id}:${v}`)).length;
+    if (aboutN || guessN) parts.push(`<button class="card playbtn" data-goplay="1"><span class="pi">🎯</span><span class="pt"><b>${T("نلعبو")}</b><span class="muted">${guessN ? T(g(o, "{0} جاوب على {1} أسئلة، خمن!", "{0} جاوبات على {1} أسئلة، خمن!"), esc(nm(o)), guessN) : T("عندك سؤال جديد على راسك")}</span></span>${guessN + aboutN ? `<span class="pn num">${guessN + aboutN}</span>` : ''}<span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`);
+  }
+  if (!st.start) parts.push(`<div class="card glow row between"><span>${T("زيد التاريخ اللي تلاقيتو فيه باش يبان شحال وانتوما مع بعض")}</span><button class="btn" data-act="dates">${T("زيد")}</button></div>`);
+  const occ = [];
+  if (st.wedding) occ.push([T("ذكرى العرس"), nextYearly(st.wedding), fmtDate(st.wedding)]);
+  if (o && po.bday) occ.push([T("عيد ميلاد {0}", nm(o)), nextYearly(po.bday), fmtDate(po.bday)]);
+  else if (pv.bday) occ.push([T("عيد ميلادك"), nextYearly(pv.bday), fmtDate(pv.bday)]);
+  if (occ.length) parts.push(`<div class="grid2">${occ.slice(0, 2).map(([t, n, d]) => `<div class="card occ"><span class="muted">${esc(t)}</span><span class="d num">${n}</span><span class="muted">${T("يوم باقي")} · ${d}</span></div>`).join('')}</div>`);
+  if (o) {
+    const mine = all('mysig').map(x => x.data.t);
+    parts.push(`<div class="card"><div class="row between" style="margin-bottom:10px"><h2>${T("إشارات سريعة")}</h2><button class="btn ghost" data-act="peacenew" style="padding:6px 14px;font-size:13px">${T("🕊️ طلب الصلح")}</button></div>
+      <div class="sig">${[...SIGNALS.map(x => T(x)), ...mine].map(x => `<button data-sig="${esc(x)}">${esc(x)}</button>`).join('')}<button data-act="customsig" class="add">${T("+ ديالك")}</button></div></div>`);
+    const pc = peaceCard(); if (pc.includes('incoming')) parts.splice(1, 0, pc); else if (pc) parts.push(pc);   // a pending request goes to the top
+  } else parts.push(pairWaiting());
+  parts.push(`<div class="card mine"><div class="row between"><h2>${T("أنا اليوم")}</h2><button class="btn ghost" data-act="mymood" style="padding:6px 14px;font-size:13px">${T("بدل")}</button></div>
+    <div class="moodrow me"><div><span class="e">${MIC[pv.mood] || '💬'}</span><span>${T("النهار")}<b>${esc(pv.mood ? T(pv.mood) : T("اختار"))}</b></span></div>
+      <div><span class="e">${MIC[pv.now] || '💬'}</span><span>${T("دابا")}<b>${esc(pv.now ? T(pv.now) : T("اختار"))}</b></span></div></div>
+    ${o ? `<button class="btn full" style="margin-top:12px" data-act="note">${T("✎ كتب كلمة ل{0}", dear(o))}</button>` : ''}</div>`);
+  const di = Math.floor(today() / 864e5) % QUESTIONS.length, q = QUESTIONS[di];
+  const mineA = get(`qa:${todayISO()}:${v}`), theirA = o ? get(`qa:${todayISO()}:${o}`) : null;
+  parts.push(`<div class="card glow q"><span class="tag">${T("❓ سؤال اليوم")}</span><h2 style="margin-top:12px;font-size:21px">${T(q)}</h2>
+    <div class="ans"><div class="a"><b>${esc(nm(v))}</b><br>${mineA ? esc(mineA.data.a) : T("<button class=\"btn\" data-act=\"answer\" style=\"padding:7px 16px;margin-top:6px\">جاوب</button>")}</div>
+    <div class="a ${mineA ? '' : 'blur'}"><b>${o ? esc(nm(o)) : T("الشريك")}</b><br>${theirA ? (mineA ? esc(theirA.data.a) : T("مخبي حتى تجاوب")) : T("مازال ما جاوب")}</div></div>
+    ${!mineA && theirA ? T("<p class=\"muted\" style=\"margin:8px 0 0\">الجواب ديال الشريك كيبان غير ملي تجاوب نتا.</p>") : ''}</div>`);
+  return parts.join('');
+}
+function peaceCard() {
+  const v = ME(), o = PARTNER();
+  const ps = all('peace').sort((a, b) => b.data.at - a.data.at);
+  const inc = ps.find(p => p.data.to === v && p.data.status === 'pending');
+  const out = ps.find(p => p.owner === v && Date.now() - p.data.at < 3 * 864e5);
+  const chips = p => `<div class="pchips">${(p.data.reasons || []).map(r => `<span>${esc(r)}</span>`).join('')}</div>${p.data.text ? `<p style="margin:0">${esc(p.data.text)}</p>` : ''}`;
+  if (inc) return `<div class="card glow peace incoming"><span class="big3">🕊️</span><h2>${T(g(o, "{0} باغي تتصالحو", "{0} باغية تتصالحو"), esc(nm(o)))}</h2>${chips(inc)}
+    <div class="row" style="flex-wrap:wrap"><button class="btn" data-peace="${inc.id}|yes">${T("❤ سمحت ليك، نتصالحو")}</button><button class="btn ghost" data-peace="${inc.id}|later">${T("عطيني شوية الوقت")}</button></div></div>`;
+  if (out) {
+    const n = esc(nm(o));
+    const st = { pending: T("تصيفط ل{0}، كنتسناو الجواب...", n), yes: '🎉 ' + T(g(o, "{0} قبل! تصالحتو ❤", "{0} قبلات! تصالحتو ❤"), n), later: T(g(o, "{0} محتاج شوية الوقت. صبر عليه", "{0} محتاجة شوية الوقت. صبر عليها"), n) + ' 🤍' }[out.data.status];
+    return `<div class="card glow peace"><div class="row between"><span class="big3">🕊️</span><button class="del" data-act="peacenew">${T("طلب جديد")}</button></div><h3>${T("طلب الصلح ديالك")}</h3>${chips(out)}<p class="muted" style="margin:0">${st}</p></div>`;
+  }
+  return '';
+}
+function pairWaiting() {
+  return `<div class="card"><h2>${T("مازال الشريك ما دخلش")}</h2><p class="muted" style="margin:6px 0 10px">${T("عطي هاد الكود لشريكك. ملي يدخل بحساب Google ديالو ويكتبو، غادي تولي كل حاجة مشتركة.")}</p>
+   <div class="row between"><span class="pill num" style="font-size:18px;letter-spacing:2px">${esc(DB.meta.code || '...')}</span><button class="btn ghost" data-act="copycode">${T("نسخ الكود")}</button></div></div>`;
+}
+function remindersScr() {
+  const rs = all('reminder').map(r => Object.assign({ next: nextOcc(r.data) }, r)).sort((a, b) => (a.data.done && a.data.rep === 'once') - (b.data.done && b.data.rep === 'once') || String(a.next).localeCompare(String(b.next)));
+  const st = settings(), v = ME(), o = PARTNER();
+  const yearly = [[T("ذكرى العرس"), st.wedding], [T("أول لقاء"), st.start], [T("عيد ميلاد {0}", nm(v)), profile(v).bday], ...(o ? [[T("عيد ميلاد {0}", nm(o)), profile(o).bday]] : [])]
+    .filter(x => x[1]).map(([t, d]) => [t, nextYearly(d), d]).sort((a, b) => a[1] - b[1]);
+  const t = today(), y = t.getFullYear(), mo = t.getMonth(), first = new Date(y, mo, 1).getDay(), nd = new Date(y, mo + 1, 0).getDate();
+  const marks = {};
+  const mark = (d, text) => { const x = dayStart(d); if (x.getMonth() === mo && x.getFullYear() === y) (marks[x.getDate()] = marks[x.getDate()] || []).push(text); };
+  rs.forEach(r => r.next && mark(r.next, r.data.t));
+  yearly.forEach(([tt, n]) => { const d = new Date(t); d.setDate(d.getDate() + n); mark(isoDay(d), tt); });
+  S.marks = marks;
+  const cells = [...Array((first + 1) % 7).fill(''), ...Array.from({ length: nd }, (_, i) => i + 1)];
+  return `<h2>${T("التذكيرات المشتركة")}</h2>
+  <div class="card"><div class="row between"><h3>${T("الكاليندي المشترك")}</h3><span class="muted">${t.toLocaleDateString(LOC(), { month: 'long', year: 'numeric' })}</span></div>
+   <div class="cal">${(LANG === 'en' ? ['S', 'S', 'M', 'T', 'W', 'T', 'F'] : ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج']).map(d => `<b>${d}</b>`).join('')}${cells.map(d => d === '' ? '<span></span>' : `<button class="${d === t.getDate() ? 'today' : ''} ${marks[d] ? 'has' : ''}" data-cal="${d}">${d}</button>`).join('')}</div>
+   <p class="muted" id="calinfo" style="margin:8px 0 0">${T("النقطة")} = ${T("كاين شي حاجة فهاد النهار. ضغط عليها.")}</p></div>
+  <p class="muted" style="margin:0">${T("كل حاجة هنا كيشوفها بجوج، وكيوصلكم إشعار فالوقت.")}</p>
+  <div class="list">${rs.length ? rs.map(r => { const x = r.data, done = x.done && x.rep === 'once', n = r.next ? daysUntil(r.next) : null; return `<div class="item ${done ? 'done' : ''}">
+    ${x.rep === 'once' ? `<button class="check ${done ? 'on' : ''}" data-done="${r.id}" aria-label="${T("تم")}">${done ? '✓' : ''}</button>` : '<span class="check" style="border-style:dashed">↻</span>'}
+    <div class="body"><div class="t">${esc(x.t)}</div><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><span class="pill ${n !== null && n <= 1 && !done ? '' : 'gold'}">${n === null ? '' : relDay(n)} · ${esc(x.time || '')}</span><span class="pill ok">${REP[x.rep] ? T(REP[x.rep]) : ''}</span><span class="pill ${fem(r.owner) ? 'her' : ''}">${T(g(r.owner, "زادها {0}", "زادتها {0}"), esc(nm(r.owner)))}</span></div></div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:2px">${n !== null && n >= 0 && !done ? `<b class="num" style="font-size:18px;color:var(--accent);white-space:nowrap">${n === 0 ? T("اليوم") : 'D-' + n}</b>` : ''}<button class="del" data-del="${r.id}" aria-label="${T("مسح")}">✕</button></div></div>`; }).join('') : T("<p class=\"muted\">مازال ما كاين حتى تذكير. ضغط + باش تزيد.</p>")}</div>
+  <h2 style="margin-top:6px">${T("المناسبات ديال العام")}</h2>
+  <div class="card list" style="gap:10px">${yearly.length ? yearly.map(([tt, n]) => `<div class="row between"><span>${esc(tt)}</span><span class="pill">${relDay(n)}</span></div>`).join('') : T("<p class=\"muted\" style=\"margin:0\">زيد التواريخ من حْنا ← الإعدادات.</p>")}</div>`;
+}
+function gifts() {
+  const v = ME(), o = PARTNER(), tab = S.giftTab;
+  if (!o) return `<h2>${T("الهدايا")}</h2>${pairWaiting()}`;
+  let body;
+  if (tab === 'wish') {
+    const mine = all('wish').filter(w => w.owner === v);
+    body = `<div class="secret">💌 ${T(g(o, "كتب الهدايا اللي بغيتي من عند {0}. كتمشي نيشان لليستة السرية ديالو، ونتا ما كتشوفش الليستة ديالو ولا واش شرا شي حاجة.", "كتب الهدايا اللي بغيتي من عند {0}. كتمشي نيشان لليستة السرية ديالها، ونتا ما كتشوفش الليستة ديالها ولا واش شرات شي حاجة."), esc(nm(o)))}</div>
+    <div class="list">${mine.map(w => `<div class="item"><div class="body"><div class="t">${esc(w.data.t)}</div><div class="muted num">${w.data.price || 0} ${T("درهم")}</div></div><span class="pill">${T("تصيفطات")}</span><button class="del" data-del="${w.id}" aria-label="${T("مسح")}">✕</button></div>`).join('') || T("<p class=\"muted\">زيد شي حاجة بغيتيها بالبوطونة +.</p>")}</div>`;
+  } else {
+    const asked = all('wish').filter(w => w.owner === o).map(w => ({ id: w.id, t: w.data.t, price: w.data.price, got: !!get('bought:' + w.id), wish: true }));
+    const sec = all('secret').filter(x => x.owner === v).map(x => ({ id: x.id, t: x.data.t, price: x.data.price, got: !!x.data.got, wish: false }));
+    body = `<div class="secret">🔒 ${T(g(o, "هاد الليستة سرية. {0} ما كيشوفهاش أبدا، وما كيعرفش واش شريتي الحوايج اللي طلب.", "هاد الليستة سرية. {0} ما كتشوفهاش أبدا، وما كتعرفش واش شريتي الحوايج اللي طلبات."), esc(nm(o)))}</div>
+    <div class="list">${[...asked, ...sec].map(x => `<div class="item ${x.got ? 'done' : ''}"><div class="body"><div class="t">${esc(x.t)}</div>
+      <div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><span class="muted num">${x.price || 0} ${T("درهم")}</span>${x.wish ? `<span class="pill her">${T(g(o, "طلبها {0}", "طلباتها {0}"), esc(nm(o)))}</span>` : T("<span class=\"pill gold\">فكرة ديالي</span>")}</div></div>
+      <button class="btn ${x.got ? 'ghost' : ''}" style="padding:6px 10px;font-size:13px" data-got="${x.wish ? 'w' : 's'}|${x.id}">${x.got ? T("تشرات ✓") : T("شريتها")}</button>${x.wish ? '' : `<button class="del" data-del="${x.id}" aria-label="${T("مسح")}">✕</button>`}</div>`).join('') || T("<p class=\"muted\">مازال ما كاين حتى فكرة.</p>")}</div>
+    <div class="card"><h3>${T("أفكار سريعة")}</h3><div class="ideas" style="margin-top:6px"><div><b>•</b>${T("كارت مكتوبة بيدك مع حاجة صغيرة")}</div><div><b>•</b>${T(g(o, "نهار كامل فيه غير الحوايج اللي كيبغي", "نهار كامل فيه غير الحوايج اللي كتبغي"))}</div><div><b>•</b>${T("ألبوم ديال التصاور ديالكم مطبوع")}</div></div></div>`;
+  }
+  return `<h2>${T("الهدايا")}</h2><div class="seg"><button class="${tab === 'wish' ? 'on' : ''}" data-gtab="wish">${T("اللي بغيت أنا")}</button><button class="${tab === 'secret' ? 'on' : ''}" data-gtab="secret">🔒 ${T("هدايا ل{0}", esc(nm(o)))}</button></div>${body}`;
+}
+const COLORS = ['#C8102E', '#8E1B3A', '#B57A12', '#2F6F8F'];
+function memories() {
+  const m = all('mem').sort((a, b) => String(b.data.date).localeCompare(String(a.data.date)));
+  setTimeout(loadPhotos, 0);
+  const tile = (x, i) => `<button class="mtile ${i === 0 ? 'big' : ''}" data-memo="${x.id}" style="--c:${COLORS[i % 4]}">
+    ${x.data.photo || x.data.photoData ? `<span class="ph" data-photo="${esc(x.data.photo || '')}" data-pid="${x.id}"></span>` : `<span class="noimg">❤</span>`}
+    <span class="cap"><b>${esc(x.data.t)}</b><small>${fmtDate(x.data.date, true)}</small></span></button>`;
+  return `<div><div class="muted">${T("لحظات ديالنا")}</div><h1 style="font-size:24px">${T("الذكريات")}</h1></div>
+  ${m.length ? `<div class="mgrid">${m.map(tile).join('')}</div>` : `<div class="card glow" style="text-align:center"><img src="${IMG.us}" alt="" style="width:140px"><h2>${T("زيد أول ذكرى ديالكم")}</h2><p class="muted">${T("بالبوطونة +، مع تصويرة إلا بغيتي.")}</p></div>`}`;
+}
+const photoCache = {};
+async function loadPhotos() {
+  for (const el of document.querySelectorAll('[data-pid]')) {
+    const it = DB.items[el.dataset.pid]; if (!it) continue;
+    let url = it.data.photoData || photoCache[it.data.photo];
+    if (!url && sb && it.data.photo) {
+      const { data } = await sb.storage.from('memories').createSignedUrl(it.data.photo, 3600).catch(() => ({}));
+      if (data) url = photoCache[it.data.photo] = data.signedUrl;
+    }
+    if (url) el.innerHTML = `<img src="${esc(url)}" alt="">`, el.classList.add('has');
+  }
+}
+const QIC = { food: '🍲', color: '🎨', trip: '✈️', angry: '😤', morning: '☕', gift: '🎁', season: '🌦️', night: '🌙' };
+function quizOpts(q, kind, list) {
+  return `<div class="qz-opts">${list.map((a, i) => `<button class="qz-opt ${S.pick === i ? 'on' : ''}" data-pick="${i}"><i></i>${esc(T(a))}</button>`).join('')}
+    ${kind === 'about' ? `<button class="qz-opt ${S.pick === -1 ? 'on' : ''}" data-pick="-1"><i></i>${T("شي حاجة أخرى...")}</button>${S.pick === -1 ? `<input class="qz-other" id="qz-other" placeholder="${T("كتب الجواب ديالك")}" maxlength="40">` : ''}` : ''}</div>
+    <button class="btn full" data-qsubmit="${kind}|${q.id}" ${S.pick === null || S.pick === undefined ? 'disabled style="opacity:.4"' : ''}>${kind === 'about' ? T("صيفط الجواب") : T("التالي")}</button>`;
+}
+function quizCard() {
+  const v = ME(), o = PARTNER();
+  if (!o) return pairWaiting();
+  const score = who => { const other = who === v ? o : v; return QUIZ.filter(q => { const gs = get(`guess:${q.id}:${who}`), ab = get(`about:${q.id}:${other}`); return gs && ab && gs.data.a === ab.data.a; }).length; };
+  const aboutTodo = QUIZ.find(q => !get(`about:${q.id}:${v}`));
+  const guessTodo = QUIZ.find(q => get(`about:${q.id}:${o}`) && !get(`guess:${q.id}:${v}`));
+  const doneN = QUIZ.filter(q => get(`about:${q.id}:${v}`)).length + QUIZ.filter(q => get(`guess:${q.id}:${v}`)).length, total = QUIZ.length * 2;
+  const head = `<div class="qz-top"><div class="qz-bar"><i style="width:${Math.round(doneN / total * 100)}%"></i></div><span class="num muted">${doneN}/${total}</span></div>
+    <div class="qz-score"><span><img src="${face(v)}" alt="">${esc(nm(v))} <b class="num">${score(v)}</b></span><span class="muted">${T("ضد")}</span><span><b class="num">${score(o)}</b> ${esc(nm(o))}<img src="${face(o)}" alt=""></span></div>`;
+  const last = S.lastGuess;
+  const opts = (q, kind) => quizOpts(q, kind, kind === 'guess' ? optsOf(q, get(`about:${q.id}:${o}`)) : q.a);
+  let body;
+  if (last) {
+    const q = QUIZ.find(x => x.id === last.qid), ab = get(`about:${q.id}:${o}`), right = ab.data.a, ok = last.a === right, oq = optsOf(q, ab);
+    body = `<div class="qz-ic">${ok ? '🥳' : '🙈'}</div><h2 class="qz-q">${ok ? T("صحيح! +1") : T("لا، ماشي هادي")}</h2>
+      <p class="muted" style="text-align:center;margin:0">${esc(T(q.q))}<br>${T(g(o, "{0} جاوب:", "{0} جاوبات:"), esc(nm(o)))} <b style="color:var(--accent)">${esc(T(oq[right]))}</b></p><button class="btn full" data-act="nextq">${T("التالي")}</button>`;
+  } else if (guessTodo) {
+    body = `<div class="qz-ic">${QIC[guessTodo.id] || '❓'}</div><div class="tag" style="align-self:center">${T("خمن الجواب ديال {0}", esc(nm(o)))}</div><h2 class="qz-q">${T(guessTodo.q)}</h2>${opts(guessTodo, 'guess')}`;
+  } else if (aboutTodo) {
+    body = `<div class="qz-ic">${QIC[aboutTodo.id] || '❓'}</div><div class="tag" style="align-self:center">${T("جاوب على راسك")}</div><h2 class="qz-q">${T(aboutTodo.q)}</h2>${opts(aboutTodo, 'about')}`;
+  } else body = `<div class="qz-ic">⏳</div><h2 class="qz-q">${T("سالينا الأسئلة لدابا")}</h2><p class="muted" style="text-align:center;margin:0">${T(g(o, "تسناو {0} يجاوب على راسو باش تخمنو.", "تسناو {0} تجاوب على راسها باش تخمنو."), esc(nm(o)))}</p>`;
+  return `<div class="card glow qz">${head}${body}</div>`;
+}
+function us() {
+  const v = ME(), o = PARTNER(), pv = profile(v), st = settings();
+  const debts = all('debt'), open = debts.filter(x => !x.data.paid);
+  const bal = open.reduce((t, x) => t + (x.data.from === v ? +x.data.amt : -x.data.amt), 0);
+  const balTxt = !o ? '' : bal === 0 ? T("ما كاين حتى دين بيناتكم") : bal > 0 ? T(g(o, "{0} عندو ليك", "{0} عندها ليك"), esc(nm(o))) : T("عندك ل{0}", esc(nm(o)));
+  const goals = all('goal');
+  const lists = [...new Set([...LISTS, ...all('li').map(x => x.data.list)])];
+  const sec = {
+    money: { ic: '💰', t: T("فلوسنا"), sub: !o ? T("الديون والأهداف") : bal === 0 ? T("ما كاين حتى دين") : `${balTxt} ${Math.abs(bal)} ${T("درهم")}`,
+      html: () => `${o ? `<div class="card"><div class="row between"><h3>${T("الحساب بيناتنا")}</h3><button class="btn ghost" style="padding:5px 10px;font-size:13px" data-act="adddebt">${T("+ زيد")}</button></div>
+        <div style="text-align:center;margin:10px 0"><div class="muted">${balTxt}</div>${bal ? `<div class="num" style="font-size:28px;font-weight:700;color:${bal > 0 ? 'var(--ok)' : 'var(--accent)'}">${Math.abs(bal)} ${T("درهم")}</div>` : ''}</div>
+        <div class="list" style="gap:6px">${[...debts].sort((a, b) => a.data.paid - b.data.paid || String(b.data.date).localeCompare(a.data.date)).map(x => `<div class="row ${x.data.paid ? 'muted' : ''}" style="gap:8px">
+          <span class="pill ${x.data.from === v ? 'ok' : ''}" style="flex:none">${x.data.from === v ? T("سلفت") : T("تسلفت")}</span><span style="flex:1;min-width:0;${x.data.paid ? 'text-decoration:line-through' : ''}">${esc(x.data.n)}</span>
+          <b class="num" style="flex:none">${x.data.amt}</b><button class="check ${x.data.paid ? 'on' : ''}" data-debt="${x.id}" aria-label="${T("تخلص")}">${x.data.paid ? '✓' : ''}</button></div>`).join('')}</div>
+        <p class="muted" style="margin:8px 0 0">${T("علم ✓ ملي يتخلص الدين. كل زيادة كيوصل عليها إشعار للآخر.")}</p></div>` : pairWaiting()}
+        ${goals.map(gl => { const pct = Math.min(100, Math.round(gl.data.have / gl.data.need * 100)) || 0; return `<div class="card goal"><div class="row between"><h3>${esc(gl.data.t)}</h3><span class="pill gold num">${pct}%</span></div>
+          <div class="bar"><i style="width:${pct}%"></i></div><div class="row between muted num"><span>${gl.data.have} ${T("درهم")}</span><span>${T("الهدف:")} ${gl.data.need} ${T("درهم")}</span></div>
+          <div class="row" style="margin-top:8px"><button class="btn ghost" data-goaladd="${gl.id}">${T("+ زيد فلوس")}</button><button class="del" data-del="${gl.id}">${T("مسح")}</button></div></div>`; }).join('')}
+        <button class="btn ghost full" data-act="addgoal">${T("+ هدف جديد (سفر، دار، طوموبيل...)")}</button>` },
+    plan: { ic: '🗺️', t: T("نخططو"), sub: T("أفكار للخرجات و{0} ليستات", lists.length),
+      html: () => `<div class="card jar"><span class="pill gold">${T("شنو نديرو؟")}</span><div class="idea">${S.idea ? esc(T(S.idea)) : T("ضغط وجبد فكرة من الجرة")}</div><button class="btn" data-act="idea">${T("جبد فكرة")}</button></div>
+        ${lists.map(k => { const arr = all('li').filter(x => x.data.list === k); return `<div class="card"><div class="row between"><h3>${esc(T(k))}</h3><span class="muted num">${arr.filter(x => x.data.d).length}/${arr.length}</span></div><div class="list" style="margin-top:8px;gap:6px">
+          ${arr.map(x => `<div class="row ${x.data.d ? 'muted' : ''}"><button class="check ${x.data.d ? 'on' : ''}" data-li="${x.id}">${x.data.d ? '✓' : ''}</button><span style="flex:1;${x.data.d ? 'text-decoration:line-through' : ''}">${esc(x.data.t)}</span><button class="del" data-del="${x.id}">✕</button></div>`).join('')}</div></div>`; }).join('')}
+        <p class="muted">${T("بالبوطونة + كتزيد حاجة لشي ليستة، ولا ليستة جديدة.")}</p>` },
+    play: { ic: '🎯', t: T("نلعبو"), sub: T("شكون كيعرف الآخر كثر؟"), html: () => quizCard() },
+    deen: { ic: '🤲', t: T("الأذكار"), sub: T("{0} تذكيرات خدامين", Object.values(pv.adhkar || {}).filter(Boolean).length),
+      html: () => `<div class="card"><div class="row between"><h3>${T("الأذكار مع بعضياتنا")}</h3><span class="pill ok">${T("تذكير ليك")}</span></div>
+        <p style="margin:8px 0;font-size:16px;line-height:1.9">﴿رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا﴾ <span class="muted">${T("الفرقان 74")}</span></p>${LANG === 'en' ? '<p class="muted" style="margin:0 0 8px;font-size:13px">“Our Lord, grant us from among our spouses and offspring comfort to our eyes, and make us leaders of the righteous.”</p>' : ''}
+        <div class="list" style="gap:6px">${ADHKAR.map(([k, l, t]) => `<div class="row between"><span>${T(l)} · <span class="num">${t}</span></span><button class="tog ${(pv.adhkar || {})[k] ? 'on' : ''}" data-adh="${k}" aria-label="${T(l)}"><i></i></button></div>`).join('')}</div>
+        ${o ? `<button class="btn ghost" style="margin-top:10px" data-sig="${T("🤲 دعي معايا")}">🤲 ${T(g(o, "قول ل{0} يدعي معاك", "قول ل{0} تدعي معاك"), esc(nm(o)))}</button>` : ''}</div>` },
+    set: { ic: '⚙️', t: T("الإعدادات"), sub: T("التواريخ، القفل، الإشعارات"),
+      html: () => settingsScr() }
+  };
+  const cur = sec[S.usSec];
+  if (cur) return `<div class="row" style="gap:8px"><button class="iconb" data-sec="" aria-label="${T("رجوع")}">${LANG === 'en' ? '←' : '→'}</button><h2>${cur.ic} ${cur.t}</h2></div>${cur.html()}`;
+  return `<h2>${T("حْنا بجوج")}</h2><div class="hub">${Object.entries(sec).map(([k, x]) => `<button class="tile" data-sec="${k}"><span class="ic">${x.ic}</span><b>${x.t}</b><span class="muted">${x.sub}</span></button>`).join('')}</div>`;
+}
+const langSeg = () => `<div class="seg lang">${LANGS.map(([k, l]) => `<button type="button" class="${LANG === k ? 'on' : ''}" data-lang="${k}">${l}</button>`).join('')}</div>`;
+function settingsScr() {
+  const v = ME(), st = settings(), pv = profile(v), me = member(v);
+  const pushOk = 'PushManager' in window && CFG.VAPID_PUBLIC_KEY;
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  return `<div class="card"><h3>${T("اللغة")}</h3><div style="margin-top:8px">${langSeg()}</div></div>
+  <div class="card"><h3>${T("التواريخ ديالنا")}</h3>
+    <div class="setrow"><span>${T("نهار تلاقينا")}</span><input type="date" id="s-start" value="${esc(st.start || '')}"></div>
+    <div class="setrow"><span>${T("نهار العرس")}</span><input type="date" id="s-wedding" value="${esc(st.wedding || '')}"></div>
+    <div class="setrow"><span>${T("عيد ميلادي")}</span><input type="date" id="s-bday" value="${esc(pv.bday || '')}"></div></div>
+  <div class="card"><h3>${T("أنا")}</h3>
+    <div class="setrow"><span>${T("السمية")}</span><input id="s-name" value="${esc(me.name || '')}"></div>
+    <div class="setrow"><span>${T("نتا/نتي")}</span><select id="s-gender"><option value="m" ${me.gender === 'm' ? 'selected' : ''}>${T("راجل")}</option><option value="f" ${me.gender === 'f' ? 'selected' : ''}>${T("مرا")}</option></select></div></div>
+  <div class="card"><div class="row between"><h3>${T("الإشعارات")}</h3><button class="btn ${S.pushOn ? 'ghost' : ''}" data-act="push" style="padding:6px 12px;font-size:13px">${S.pushOn ? T("خدامين ✓") : T("شعل")}</button></div>
+    <p class="muted" style="margin:6px 0 0">${!CLOUD ? T("فالنسخة التجريبية الإشعارات كتبان غير فالتطبيق.") : !pushOk ? T("هاد المتصفح ما كيدعمش الإشعارات.") : !standalone && /iPhone|iPad/.test(navigator.userAgent) ? T("فالآيفون: زيد التطبيق للشاشة الرئيسية الأول (Partager ← Sur l'écran d'accueil)، ومن تما شعل الإشعارات.") : T("باش توصلك الإشارات والتذكيرات حتى إلا كان التطبيق مسدود.")}</p></div>
+  <div class="card"><div class="row between"><h3>${T("قفل التطبيق")}</h3><button class="tog ${DB.meta.pin ? 'on' : ''}" data-act="lock" aria-label="${T("قفل")}"><i></i></button></div>
+    <p class="muted" style="margin:4px 0 0">${T("كود ديال 4 أرقام كيتسول ملي يتحل التطبيق فهاد التيليفون.")}</p></div>
+  <div class="card"><h3>${T("الحساب والربط")}</h3>
+    ${CLOUD ? `<p class="muted" style="margin:4px 0 8px">${T("داخل ب")} ${esc(S.user && S.user.email || '')}</p>
+    <div class="row between"><span>${T("كود الربط")}</span><span class="pill num" style="font-size:15px;letter-spacing:2px">${esc(DB.meta.code || '')}</span></div>
+    <div class="row between" style="margin-top:8px"><span class="sync ${S.sync}"><i></i>${S.sync === 'busy' ? T("كنزامن...") : S.sync === 'err' ? T("مشكل فالمزامنة") : T("كلشي محفوظ")}</span><button class="btn ghost" data-act="syncnow" style="padding:5px 10px;font-size:13px">${T("زامن دابا")}</button></div>
+    <button class="btn ghost" style="margin-top:10px" data-act="signout">${T("خرج من الحساب")}</button>`
+    : `<p class="muted" style="margin:4px 0 8px">${T("هادي نسخة تجريبية فتيليفون واحد. باش تولي مشتركة بين جوج تيليفونات خاص الإعدادات ديال Supabase.")}</p><button class="btn ghost" data-act="reset">${T("رجع المثال للأصل")}</button>`}</div>`;
+}
+
+// ---------- bell (notifications + this week) ----------
+function bellInfo() {
+  const o = PARTNER(), seen = DB.meta.seen || 0, inb = inbox();
+  const week = [];
+  all('reminder').forEach(r => { const n = nextOcc(r.data); const k = n ? daysUntil(n) : 99; if (k >= 0 && k <= 7 && !(r.data.done && r.data.rep === 'once')) week.push({ ic: '⏰', t: r.data.t, sub: k === 0 ? T("اليوم") : k === 1 ? T("غدا") : T("بعد {0} أيام", k), go: 'rem', k }); });
+  const st = settings(), po = o ? profile(o) : {};
+  [['💍 ' + T("ذكرى العرس"), st.wedding], o && ['🎂 ' + T("عيد ميلاد {0}", nm(o)), po.bday]].filter(x => x && x[1]).forEach(([t, d]) => { const k = nextYearly(d); if (k <= 7) week.push({ ic: '', t, sub: k === 0 ? T("اليوم!") : T("بعد {0} أيام", k), go: 'rem', k }); });
+  week.sort((a, b) => a.k - b.k);
+  const wishes = o ? all('wish').filter(w => w.owner === o && !get('bought:' + w.id)).length : 0;
+  if (wishes) week.push({ ic: '🎁', t: T(g(o, "{0} هدايا طلبهم {1}", "{0} هدايا طلباتهم {1}"), wishes, nm(o)), sub: T("مازال ما شريتيهمش"), go: 'gift' });
+  return { fresh: inb.filter(e => e.data.at > seen), old: inb.filter(e => e.data.at <= seen).slice(0, 10), week };
+}
+function bellSheet() {
+  const bn = bellInfo(), tm = at => { const dt = new Date(at); return dt.toDateString() === new Date().toDateString() ? dt.toTimeString().slice(0, 5) : fmtDate(dt.toISOString().slice(0, 10)); };
+  const row = (n, isNew) => `<div class="nrow ${isNew ? 'new' : ''}"><span>${esc(n.data.text)}</span><span class="muted num">${tm(n.data.at)}</span></div>`;
+  const bg = sheet(`<h2>${T("الإشعارات")}</h2>
+    ${bn.week.length ? `<div class="muted nh">${T("هاد السيمانة")}</div><div class="nlist">${bn.week.map(w => `<button type="button" class="nrow go" data-go="${w.go}"><span>${w.ic} ${esc(w.t)}</span><span class="muted">${w.sub} ${LANG === 'en' ? '›' : '‹'}</span></button>`).join('')}</div>` : ''}
+    ${bn.fresh.length ? `<div class="muted nh">${T("جديد")}</div><div class="nlist">${bn.fresh.map(n => row(n, 1)).join('')}</div>` : ''}
+    ${bn.old.length ? `<div class="muted nh">${T("قبل")}</div><div class="nlist">${bn.old.map(n => row(n)).join('')}</div>` : ''}
+    ${!bn.week.length && !bn.fresh.length && !bn.old.length ? T("<p class=\"muted\" style=\"text-align:center;padding:24px 0\">ما كاين والو جديد ✨</p>") : ''}`, null);
+  bg.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; S.tab = b.dataset.go; S.pick = null; close(); scrollTo(0, 0); render(); });
+  if (bn.fresh.length) { DB.meta.seen = Date.now(); save(); }
+}
+function moodSheet() {
+  const pv = profile(ME());
+  const bg = sheet(`<h2>${T("المود ديال النهار")}</h2>
+    <div class="moods" style="margin-top:8px">${MOODS.map(m => `<button type="button" class="${pv.mood === m ? 'on' : ''}" data-mood="${m}"><span class="e">${MIC[m]}</span>${T(m)}</button>`).join('')}</div>
+    <h2 style="margin-top:14px">${T("دابا أنا...")}</h2>
+    <div class="moods" style="margin-top:8px">${NOW.map(m => `<button type="button" class="${pv.now === m ? 'on' : ''}" data-now="${m}"><span class="e">${MIC[m]}</span>${T(m)}</button>`).join('')}</div>
+    ${PARTNER() ? `<p class="muted" style="margin:8px 0 0">${T(g(PARTNER(), "{0} كيوصلو إشعار ملي تبدل.", "{0} كيوصلها إشعار ملي تبدل."), esc(nm(PARTNER())))}</p>` : ''}`, null);
+  bg.addEventListener('click', e => { const b = e.target.closest('[data-mood],[data-now]'); if (!b) return; close(); setMood(b.dataset.mood, b.dataset.now); render(); });
+}
+function setMood(mood, now) {
+  const v = ME(), o = PARTNER();
+  if (mood) { setProfile({ mood }); if (o) { notifyPartner(() => `${nm(v)} ${T("بدل المود ديال النهار:")} ${mi(mood)}`); toast(T("وصل إشعار ل{0}", nm(o))); } }
+  if (now) { setProfile({ now, nowAt: hm() }); if (o) { notifyPartner(() => `${nm(v)} ${T("دابا:")} ${mi(now)}`); toast(T("وصل إشعار ل{0}", nm(o))); } }
+}
+
+// ---------- render ----------
+function render() {
+  const app = $('app'), tabs = $('tabs'), fab = $('fab');
+  if (CLOUD && S.gate) { app.innerHTML = gateScreen(); tabs.parentElement.hidden = true; fab.hidden = true; return; }
+  tabs.parentElement.hidden = false;
+  if (CLOUD && ME() && DB.meta.couple && profile(ME()).lang !== LANG) setProfile({ lang: LANG });   // so the partner's notifications reach me in my language
+  const scr = { home, rem: remindersScr, gift: gifts, mem: memories, us }[S.tab]();
+  const sw = !CLOUD ? `<div class="who" role="group" aria-label="${T("شوف التطبيق من تيليفون")}">${DB.members.map(m => `<button class="${S.demoMe === m.user_id ? 'on' + (m.gender === 'f' ? ' h' : '') : ''}" data-demo="${m.user_id}">${esc(m.name)}</button>`).join('')}</div>` : `<span class="sync ${S.sync}"><i></i>${S.sync === 'busy' ? T("كنزامن") : S.sync === 'err' ? T("ما تزامنش") : S.sync === 'off' ? T("بلا انترنت") : ''}</span>`;
+  const v = ME(), o = PARTNER();
+  const avs = `<div class="avs">${[v, o].filter(Boolean).map(id => `<img src="${face(id)}" alt="${esc(nm(id))}">`).join('')}</div>`;
+  const bn = bellInfo(), badge = bn.fresh.length ? `<span class="badge num">${bn.fresh.length > 9 ? '9+' : bn.fresh.length}</span>` : (bn.week.length ? '<span class="badge dot"></span>' : '');
+  app.innerHTML = `<div class="top">${avs}<div class="row" style="gap:8px"><button class="tpill" data-act="together"><span class="fl">❤️</span>${esc(togetherText(settings()))}</button><button class="bell" data-act="bell" aria-label="${T("الإشعارات")}"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>${badge}</button></div></div>
+    ${!CLOUD ? `<div class="sample"><span>${T("نسخة تجريبية: شوف من تيليفون")}</span>${sw}</div>` : (S.sync === 'err' || S.sync === 'off' ? `<div class="sample">${sw}</div>` : '')}${scr}`;
+  tabs.innerHTML = TABS.map(([k, l]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}" aria-label="${T(l)}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span>${T(l)}</span></button>`).join('');
+  fab.hidden = S.tab === 'home' || (S.tab === 'us' && !['plan', 'money'].includes(S.usSec)) || (S.tab === 'gift' && !PARTNER());
+}
+function gateScreen() {
+  if (!S.user) return `<div class="gate">${langSeg()}<img class="hero-img" src="${IMG.us}" alt=""><span class="brand">حْنا</span><p class="muted">${T("التطبيق الخاص بيكم بجوج: الأيام، التذكيرات، الهدايا، الذكريات...")}</p>
+    <button class="gbtn" data-act="signin">${GLOGO} ${T("دخل بحساب Google")}</button>${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}</div>`;
+  return `<div class="gate"><img class="hero-img" src="${IMG.us}" alt="" style="width:140px"><p>${T("مرحبا! شكون نتا/نتي؟")}</p>
+   <div class="card"><label>${T("السمية ديالك")}<input id="g-name" value="${esc((S.user.user_metadata || {}).full_name ? S.user.user_metadata.full_name.split(' ')[0] : '')}"></label>
+    <label>${T("نتا/نتي")}<select id="g-gender"><option value="m">${T("راجل")}</option><option value="f">${T("مرا")}</option></select></label></div>
+   <div class="card"><b>${T("أول واحد فيكم؟")}</b><p class="muted" style="margin:0">${T("صاوب الكود وعطيه للشريك.")}</p><button class="btn" data-act="create">${T("صاوب كود جديد")}</button></div>
+   <div class="card"><b>${T("الشريك عطاك كود؟")}</b><label>${T("الكود")}<input id="g-code" placeholder="HNA-1234" autocapitalize="characters"></label><button class="btn her" data-act="join">${T("دخل")}</button></div>
+   ${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}<button class="del" data-act="signout">${T("خرج من")} ${esc(S.user.email || '')}</button></div>`;
+}
+function drawHearts() {
+  const c = $('hearts'); if (!c) return; const r = c.getBoundingClientRect(); c.width = r.width; c.height = r.height; const x = c.getContext('2d'); x.fillStyle = '#fff';
+  let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 22; i++) {
+    const px = rnd() * r.width, py = rnd() * r.height, s = 4 + rnd() * 10; x.beginPath(); x.moveTo(px, py + s * .3);
+    x.bezierCurveTo(px, py, px - s, py, px - s, py + s * .3); x.bezierCurveTo(px - s, py + s * .7, px, py + s, px, py + s * 1.2);
+    x.bezierCurveTo(px, py + s, px + s, py + s * .7, px + s, py + s * .3); x.bezierCurveTo(px + s, py, px, py, px, py + s * .3); x.fill();
+  }
+}
+
+// ---------- add sheets ----------
+async function shrink(file, max = 1400) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.8));
+  } finally { URL.revokeObjectURL(url); }
+}
+function addFor() {
+  const v = ME(), o = PARTNER();
+  if (S.tab === 'rem') return sheet(`<h2>${T("تذكير جديد")}</h2>
+    <label>${T("شنو؟")}<input id="f-t" name="t" required placeholder="${T("مثلا: نعيطو لجدة")}"></label>
+    <div class="grid2"><label>${T("النهار")}<input id="f-d" name="date" type="date" value="${todayISO()}" required></label><label>${T("الساعة")}<input id="f-h" name="time" type="time" value="09:00" required></label></div>
+    <label>${T("التكرار")}<select id="f-r" name="rep">${Object.entries(REP).map(([k, l]) => `<option value="${k}">${T(l)}</option>`).join('')}</select></label>`,
+    f => { put('reminder', { t: f.t, date: f.date, time: f.time, rep: f.rep, done: false }); if (o) notifyPartner(() => `🔔 ${nm(v)} ${T("زاد تذكير:")} ${f.t}`); toast(T("تزاد، ويوصلكم بجوج فالوقت")); });
+  if (S.tab === 'gift') return sheet(`<h2>${S.giftTab === 'wish' ? T("هدية بغيتيها من عند {0}", esc(nm(o))) : T("فكرة هدية سرية")}</h2>
+    <label>${T("الحاجة")}<input id="f-g" name="t" required></label><label>${T("الثمن التقريبي (درهم)")}<input id="f-p" name="price" type="number" inputmode="numeric" value="200"></label>`,
+    f => { if (S.giftTab === 'wish') { put('wish', { t: f.t, price: +f.price || 0 }); toast(T("تصيفطات لليستة السرية ديال {0}", nm(o))); } else { put('secret', { t: f.t, price: +f.price || 0, got: false }, { private: true }); toast(T("تزادت، ما كيشوفهاش حد غيرك")); } });
+  if (S.tab === 'mem') return sheet(`<h2>${T("ذكرى جديدة")}</h2>
+    <label>${T("العنوان")}<input id="f-mt" name="t" required></label><label>${T("التاريخ")}<input id="f-md" name="date" type="date" value="${todayISO()}"></label>
+    <label>${T("شنو وقع؟")}<textarea id="f-mn" name="n" rows="3"></textarea></label><label>${T("تصويرة (اختيارية)")}<input id="f-mp" name="photo" type="file" accept="image/*"></label>`,
+    async (f, form) => {
+      const file = form.querySelector('#f-mp').files[0], data = { t: f.t, date: f.date, n: f.n };
+      if (file) {
+        toast(T("كنحمل التصويرة..."));
+        const blob = await shrink(file, CLOUD ? 1400 : 700);
+        if (sb && DB.meta.couple) {
+          const path = `${DB.meta.couple}/${uuid()}.jpg`;
+          const { error } = await sb.storage.from('memories').upload(path, blob, { contentType: 'image/jpeg' });
+          if (error) { toast(T("ما تحملاتش التصويرة: ") + error.message); return false; }
+          data.photo = path;
+        } else data.photoData = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+      }
+      put('mem', data); if (o) notifyPartner(() => `📸 ${nm(v)} ${T("زاد ذكرى:")} ${f.t}`);
+    });
+  if (S.tab === 'us' && S.usSec === 'plan') {
+    const lists = [...new Set([...LISTS, ...all('li').map(x => x.data.list)])];
+    return sheet(`<h2>${T("زيد فليستة")}</h2><label>${T("الليستة")}<select id="f-l" name="l">${lists.map(k => `<option value="${esc(k)}">${esc(T(k))}</option>`).join('')}<option value="__new">${T("+ ليستة جديدة")}</option></select></label>
+      <label>${T("سمية الليستة الجديدة (إلا اخترتي جديدة)")}<input id="f-ln" name="ln"></label><label>${T("الحاجة")}<input id="f-lt" name="t" required></label>`,
+      f => { const list = f.l === '__new' ? (f.ln || '').trim() : f.l; if (!list) { toast(T("كتب سمية الليستة")); return false; } put('li', { list, t: f.t, d: false }); });
+  }
+  if (S.tab === 'us' && S.usSec === 'money') return openDebt();
+}
+function openDebt() {
+  const v = ME(), o = PARTNER(); if (!o) return;
+  sheet(`<h2>${T("دين جديد")}</h2>
+    <label>${T("شكون سلف لشكون؟")}<select id="f-dw" name="w"><option value="me">${T("أنا سلفت ل{0}", esc(nm(o)))}</option><option value="o">${T(g(o, "{0} سلف ليا", "{0} سلفات ليا"), esc(nm(o)))}</option></select></label>
+    <label>${T("المبلغ (درهم)")}<input id="f-da" name="a" type="number" inputmode="decimal" required></label><label>${T("على شنو؟")}<input id="f-dn" name="n" required placeholder="${T("مثلا: الكادو ديال ماما")}"></label>`,
+    f => { put('debt', { from: f.w === 'me' ? v : o, amt: +f.a, n: f.n, date: todayISO(), paid: false }); notifyPartner(() => `💰 ${nm(v)} ${T("زاد دين:")} ${f.a} ${T("درهم")} (${f.n})`); toast(T("تزاد، و{0} وصلو إشعار", nm(o))); });
+}
+
+// ---------- lock ----------
+async function hashPin(pin) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('hna:' + pin)); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join(''); }
+function lockScreen(mode) {
+  const L = document.createElement('div'); document.body.appendChild(L); let code = '', first = null;
+  const draw = msg => {
+    L.innerHTML = `<div class="lock"><span class="brand" style="font-size:44px">${T("حْنا")}</span><p>${msg || (mode === 'set' ? (first ? T("عاود الكود") : T("ختار كود ديال 4 أرقام")) : T("دخل الكود"))}</p>
+    <div class="dots">${[0, 1, 2, 3].map(i => `<i class="${i < code.length ? 'f' : ''}"></i>`).join('')}</div>
+    <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, mode === 'set' ? '✕' : '', 0, '⌫'].map(k => `<button data-k="${k}" ${k === '' ? 'disabled style="visibility:hidden"' : ''}>${k}</button>`).join('')}</div></div>`;
+    L.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => {
+      const k = b.dataset.k;
+      if (k === '✕') { L.remove(); return; }
+      if (k === '⌫') code = code.slice(0, -1); else code += k;
+      if (code.length === 4) {
+        if (mode === 'set') {
+          if (!first) { first = code; code = ''; return draw(); }
+          if (first === code) { DB.meta.pin = await hashPin(code); save(); L.remove(); toast(T("القفل خدام")); render(); return; }
+          first = null; code = ''; return draw(T("ما تطابقوش، عاود"));
+        }
+        if (await hashPin(code) === DB.meta.pin) { L.remove(); return; }
+        code = ''; return draw(T("الكود غالط"));
+      }
+      draw(msg);
+    });
+  };
+  draw();
+}
+
+// ---------- events ----------
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || b.closest('.sheet') || b.closest('.lock')) return; const d = b.dataset, v = ME(), o = PARTNER();
+  if (d.tab) { S.pick = null; S.tab = d.tab; if (d.tab === 'us') S.usSec = ''; scrollTo(0, 0); }
+  else if (d.sec !== undefined) { S.pick = null; S.usSec = d.sec; S.lastGuess = null; scrollTo(0, 0); }
+  else if (d.demo) { S.pick = null; S.demoMe = d.demo; S.lastGuess = null; }
+  else if (d.mood || d.now) { setMood(d.mood, d.now); }
+  else if (d.sig) { notifyPartner(() => `${nm(v)}: ${d.sig}`); sent(T("تصيفطات!"), d.sig + ' · ' + T("وصلات ل{0}", nm(o))); return; }
+  else if (d.act === 'customsig') { sheet(`<h2>${T("إشارة ديالك")}</h2><label>${T("الكلمة اللي توصل")}<input id="f-sig" name="t" required placeholder="${T("مثلا: جيب معاك الخبز")}"></label>`, f => { put('mysig', { t: f.t }, { private: true }); notifyPartner(() => `${nm(v)}: ${f.t}`); setTimeout(() => sent(T("تصيفطات!"), T("وتزادت للإشارات ديالك")), 50); }, T("صيفط")); return; }
+  else if (d.act === 'peacenew') {
+    sheet(`<h2>🕊️ ${T("طلب الصلح ل{0}", dear(o))}</h2><p class="muted" style="margin:0">${T("ختار وحدة ولا بزاف، ولا كتب ديالك.")}</p>
+      <div class="chips">${PEACE.map(t => `<button type="button" class="chip multi">${esc(T(t))}</button>`).join('')}</div>
+      <label>${T("كلمة من عندك (اختيارية)")}<textarea id="f-peace" name="text" rows="2" placeholder="${T("مثلا: سمح ليا على البارح، ما كانش قصدي")}"></textarea></label>`,
+      f => { const reasons = [...document.querySelectorAll('.chip.multi.on')].map(c => c.textContent); if (!reasons.length && !(f.text || '').trim()) { toast(T("ختار شي حاجة ولا كتب كلمة")); return false; }
+        put('peace', { to: o, reasons, text: (f.text || '').trim(), status: 'pending', at: Date.now() }); notifyPartner(() => `🕊️ ${T(g(v, "{0} باغي تتصالحو:", "{0} باغية تتصالحو:"), nm(v))} ${reasons[0] || f.text}`); setTimeout(() => sent(T("طلب الصلح تصيفط 🕊️"), T("إن شاء الله تتصالحو ❤")), 50); }, T("صيفط"));
+    document.querySelectorAll('.chip.multi').forEach(c => c.onclick = () => c.classList.toggle('on'));
+    return;
+  }
+  else if (d.peace) { const [id, ans] = d.peace.split('|'); put('peace', { status: ans }, { id }); notifyPartner(() => ans === 'yes' ? '❤ ' + T(g(v, "{0} قبل الصلح! تصالحتو 🎉", "{0} قبلات الصلح! تصالحتو 🎉"), nm(v)) : '🤍 ' + T(g(v, "{0} محتاج شوية الوقت", "{0} محتاجة شوية الوقت"), nm(v))); if (ans === 'yes') toast(T("الله يخليكم لبعضياتكم ❤")); }
+  else if (d.memo) { const x = get(d.memo); if (!x) return;
+    const bg = sheet(`${x.data.photo || x.data.photoData ? `<div class="ph" data-pid="${x.id}" style="height:260px;margin:0"></div>` : ''}<div class="row between"><h2>${esc(x.data.t)}</h2><span class="muted">${fmtDate(x.data.date, true)}</span></div>
+      ${x.data.n ? `<p style="margin:0">${esc(x.data.n)}</p>` : ''}<p class="muted" style="margin:0">${T(g(x.owner, "زادها {0}", "زادتها {0}"), esc(nm(x.owner)))}</p><button type="button" class="del" data-del2="${x.id}" style="align-self:flex-start">${T("مسح هاد الذكرى")}</button>`, null);
+    loadPhotos(); bg.querySelector('[data-del2]').onclick = () => { close(); setTimeout(() => { const b2 = document.createElement('button'); b2.dataset.del = x.id; document.body.appendChild(b2); b2.click(); b2.remove(); }, 50); };
+    return; }
+  else if (d.act === 'together') {
+    const st = settings(); if (!st.start) { S.tab = 'us'; S.usSec = 'set'; render(); return; }
+    const s = since(st.start);
+    sheet(`<div style="text-align:center"><img src="${IMG.us}" alt="" style="width:150px"><h2>${T("مع بعضياتنا هادي")}</h2>
+      <div class="num" style="font-size:44px;font-weight:700;color:var(--accent)">${s.total.toLocaleString(LOC())}</div><div class="muted">${T("نهار ❤ من")} ${fmtDate(st.start, true)}</div></div>
+      <div class="grid2" style="grid-template-columns:repeat(3,1fr)">${[[s.y, T("عام")], [s.m, T("شهر")], [s.d, T("يوم")]].map(([n, l]) => `<div class="card" style="text-align:center;padding:12px"><b class="num" style="font-size:24px;color:var(--accent)">${n}</b><div class="muted">${l}</div></div>`).join('')}</div>`, null);
+    return;
+  }
+  else if (d.lang) { LANG = d.lang; try { localStorage.setItem('hna.lang', LANG); } catch (err) { /* ignore */ } applyLang(); if (ME() && (!CLOUD || !S.gate)) setProfile({ lang: LANG }); }
+  else if (d.act === 'seen') { DB.meta.seen = Date.now(); save(); }
+  else if (d.act === 'bell') { bellSheet(); return; }
+  else if (d.act === 'mymood') { moodSheet(); return; }
+  else if (d.act === 'note') {
+    sheet(`<h2>${T("كلمة ل{0}", dear(o))}</h2><p class="muted" style="margin:0">${T("ختار جملة واجدة، ولا كتب ديالك.")}</p>
+      <div class="chips">${[...all('mynote').map(x => x.data.t), ...NOTES.map(t => T(t))].map(t => `<button type="button" class="chip">${esc(t)}</button>`).join('')}</div>
+      <label>${T("الكلمة")}<textarea id="f-note" name="n" rows="3" required></textarea></label>
+      <label class="row" style="flex-direction:row;gap:8px"><input type="checkbox" id="f-keep" name="keep"> ${T("حفظ هاد الجملة فالجمل ديالي")}</label>`,
+      f => { setProfile({ note: f.n }); if (f.keep && !NOTES.some(n => n === f.n || T(n) === f.n) && !all('mynote').some(x => x.data.t === f.n)) put('mynote', { t: f.n }, { private: true }); notifyPartner(() => '💌 ' + T(g(v, "{0} كتب ليك كلمة", "{0} كتبات ليك كلمة"), nm(v))); setTimeout(() => sent(T("الكلمة ديالك تصيفطات!")), 50); }, T("صيفط"));
+    document.querySelectorAll('.chip').forEach(c => c.onclick = () => { $('f-note').value = c.textContent; document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c)); });
+    return;
+  }
+  else if (d.act === 'answer') { sheet(`<h2>${T("الجواب ديالك")}</h2><label>${T(QUESTIONS[Math.floor(today() / 864e5) % QUESTIONS.length])}<textarea id="f-ans" name="a" rows="2" required></textarea></label>`, f => { put('qa', { day: todayISO(), a: f.a }, { id: `qa:${todayISO()}:${v}` }); if (o) { notifyPartner(() => '❓ ' + T(g(v, "{0} جاوب على سؤال اليوم", "{0} جاوبات على سؤال اليوم"), nm(v))); setTimeout(() => sent(T("الجواب ديالك تصيفط!")), 50); } }, T("جاوب")); return; }
+  else if (d.cal) { const m = (S.marks || {})[d.cal]; $('calinfo').textContent = d.cal + ': ' + (m ? m.join(T("، ")) : T("والو فهاد النهار")); return; }
+  else if (d.done) { const r = get(d.done); put('reminder', { done: !r.data.done }, { id: r.id }); }
+  else if (d.del) { const it = get(d.del); if (!it) return; const bg = sheet(`<h2>${T("نمسح \"{0}\"؟", esc(it.data.t || it.data.n || ''))}</h2>`, () => { del(it.id); toast(T("تمسح")); }, T("مسح")); bg.querySelector('[type=submit]').style.background = 'var(--accent)'; return; }
+  else if (d.gtab) { S.giftTab = d.gtab; }
+  else if (d.got) { const [k, id] = d.got.split('|'); if (k === 'w') { const bid = 'bought:' + id; if (get(bid)) del(bid); else put('bought', { ref: id }, { id: bid, private: true }); } else { const s = get(id); put('secret', { got: !s.data.got }, { id }); } toast(T(g(o, "مخبية، {0} ما غادي يعرف والو", "مخبية، {0} ما غادي تعرف والو"), nm(o))); }
+  else if (d.li) { const x = get(d.li); put('li', { d: !x.data.d }, { id: x.id }); }
+  else if (d.debt) { const x = get(d.debt), nowPaid = !x.data.paid; put('debt', { paid: nowPaid }, { id: x.id }); if (nowPaid) notifyPartner(() => `✅ ${nm(v)} ${T("علم بلي تخلص:")} ${x.data.n}`); }
+  else if (d.act === 'adddebt') { openDebt(); return; }
+  else if (d.act === 'addgoal') { sheet(`<h2>${T("هدف جديد")}</h2><label>${T("شنو الهدف؟")}<input id="f-gt" name="t" required placeholder="${T("مثلا: فلوس السفر")}"></label><label>${T("شحال خاصنا (درهم)")}<input id="f-gn" name="need" type="number" inputmode="numeric" required></label><label>${T("شحال عندنا دابا")}<input id="f-gh" name="have" type="number" inputmode="numeric" value="0"></label>`, f => { put('goal', { t: f.t, need: +f.need, have: +f.have || 0 }); }); return; }
+  else if (d.goaladd) { const gl = get(d.goaladd); sheet(`<h2>${T("زيد ل\"{0}\"", esc(gl.data.t))}</h2><label>${T("شحال (درهم)")}<input id="f-ga" name="a" type="number" inputmode="numeric" required></label>`, f => { put('goal', { have: Math.max(0, gl.data.have + +f.a) }, { id: gl.id }); if (o) notifyPartner(() => '🎯 ' + T("{0} زاد {1} درهم ل\"{2}\"", nm(v), f.a, gl.data.t)); }); return; }
+  else if (d.act === 'idea') { let n; do { n = IDEAS[Math.floor(Math.random() * IDEAS.length)]; } while (n === S.idea); S.idea = n; }
+  else if (d.pick !== undefined) { S.pick = +d.pick; }
+  else if (d.goplay) { S.pick = null; S.tab = 'us'; S.usSec = 'play'; scrollTo(0, 0); }
+  else if (d.qsubmit) { const [kind, qid] = d.qsubmit.split('|'), a = S.pick; if (a === null || a === undefined) return; S.pick = null;
+    if (kind === 'about') {
+      const q = QUIZ.find(x => x.id === qid); let data = { qid, a, day: todayISO() };
+      if (a === -1) { const t = ($('qz-other') || {}).value; if (!t || !t.trim()) { S.pick = -1; toast(T("كتب الجواب ديالك")); return; }
+        const opts = q.a.slice(0, 3), at = Math.floor(Math.random() * 4); opts.splice(at, 0, t.trim()); data = { qid, a: at, opts, day: todayISO() }; }
+      put('about', data, { id: `about:${qid}:${v}` });
+      if (o) { notifyPartner(() => '🎯 ' + T(g(v, "{0} جاوب على سؤال جديد على راسو. خمن الجواب!", "{0} جاوبات على سؤال جديد على راسها. خمن الجواب!"), nm(v))); setTimeout(() => sent(T("الجواب تحفظ!"), T(g(o, "دابا {0} غادي يخمن", "دابا {0} غادي تخمن"), nm(o)) + ' 🎯'), 50); }
+    } else { put('guess', { qid, a }, { id: `guess:${qid}:${v}` }); S.lastGuess = { qid, a }; } }
+  else if (d.act === 'nextq') { S.lastGuess = null; }
+  else if (d.adh) { const ad = Object.assign({}, profile(v).adhkar); ad[d.adh] = !ad[d.adh]; setProfile({ adhkar: ad }); if (ad[d.adh]) toast(CLOUD ? T("غادي يوصلك التذكير فالوقت") : T("فالنسخة الحقيقية كيوصلك إشعار فالوقت")); }
+  else if (d.act === 'lock') { if (DB.meta.pin) { DB.meta.pin = null; save(); toast(T("القفل طافي")); } else { lockScreen('set'); return; } }
+  else if (d.act === 'push') { await enablePush(); }
+  else if (d.act === 'reset') { seedDemo(); S.demoMe = 'A'; }
+  else if (d.act === 'signin') { if (!sb) return; const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }); if (error) { S.err = error.message; } }
+  else if (d.act === 'signout') { await sb.auth.signOut().catch(() => {}); DB = blank(); save(); S.user = null; S.gate = true; }
+  else if (d.act === 'create' || d.act === 'join') { await pair(d.act); }
+  else if (d.act === 'copycode') { try { await navigator.clipboard.writeText(DB.meta.code); toast(T("تنسخ")); } catch (err) { toast(DB.meta.code); } return; }
+  else if (d.act === 'syncnow') { sync(); }
+  else if (d.act === 'dates') { S.tab = 'us'; S.usSec = 'set'; }
+  else return;
+  render();
+});
+document.addEventListener('change', e => {
+  const t = e.target, v = ME();
+  if (t.id === 's-start' || t.id === 's-wedding') put('settings', { [t.id.slice(2)]: t.value }, { id: 'settings' });
+  else if (t.id === 's-bday') setProfile({ bday: t.value });
+  else if (t.id === 's-name' || t.id === 's-gender') {
+    const m = DB.members.find(x => x.user_id === v); if (!m) return;
+    m[t.id === 's-name' ? 'name' : 'gender'] = t.value.trim() || m.name; save();
+    if (sb) sb.from('members').update({ name: m.name, gender: m.gender }).eq('user_id', v).then(({ error }) => error && toast(T("ما تبدلش: ") + error.message));
+  } else return;
+  toast(T("تحفظ"));
+});
+$('fab').addEventListener('click', addFor);
+addEventListener('resize', () => S.tab === 'home' && drawHearts());
+
+// ---------- cloud: auth, pairing, sync, realtime, push ----------
+let syncTimer = null, syncing = false, again = false, channel = null;
+function scheduleSync() { if (!sb || !S.user || !DB.meta.couple) return; clearTimeout(syncTimer); syncTimer = setTimeout(sync, 600); }
+function setSync(s) { S.sync = s; const el = document.querySelector('.top .sync'); if (el && !sheetOpen) render(); }
+function applyRemote(row) {
+  const cur = DB.items[row.id];
+  if (!cur || row.updated_at > (cur.updated_at || 0) || (cur.updated_at === row.updated_at && !DB.meta.dirty[row.id])) {
+    DB.items[row.id] = { id: row.id, kind: row.kind, owner: row.owner, private: row.private, data: row.data, deleted: row.deleted, updated_at: row.updated_at };
+    delete DB.meta.dirty[row.id];
+    return true;
+  }
+  return false;
+}
+async function loadMembers() {
+  const { data, error } = await sb.from('members').select('user_id,couple_id,name,gender');
+  if (error) throw error;
+  DB.members = data;
+  const me = data.find(m => m.user_id === S.user.id);
+  DB.meta.couple = me ? me.couple_id : null;
+  if (me) { const { data: c } = await sb.from('couples').select('code').eq('id', me.couple_id).single(); if (c) DB.meta.code = c.code; }
+  save();
+}
+async function sync() {
+  if (!sb || !S.user || !DB.meta.couple) return;
+  if (syncing) { again = true; return; }
+  if (!navigator.onLine) { setSync('off'); return; }
+  syncing = true; setSync('busy');
+  try {
+    let from = 0, maxTs = DB.meta.lastPull;
+    for (;;) {
+      let q = sb.from('items').select('id,kind,owner,private,data,updated_at,deleted,server_ts').eq('couple_id', DB.meta.couple).order('server_ts', { ascending: true }).range(from, from + 999);
+      if (DB.meta.lastPull) q = q.gt('server_ts', DB.meta.lastPull);
+      const { data, error } = await q; if (error) throw error;
+      data.forEach(r => { applyRemote(r); maxTs = r.server_ts; });
+      if (data.length < 1000) break; from += 1000;
+    }
+    const ids = Object.keys(DB.meta.dirty);
+    for (let i = 0; i < ids.length; i += 300) {
+      const rows = ids.slice(i, i + 300).map(id => DB.items[id]).filter(Boolean).map(it => ({ id: it.id, kind: it.kind, private: it.private, data: it.data, updated_at: it.updated_at, deleted: it.deleted }));
+      if (!rows.length) continue;
+      const { error } = await sb.rpc('save_items', { p_rows: rows }); if (error) throw error;
+      rows.forEach(r => { if (DB.items[r.id] && DB.items[r.id].updated_at === r.updated_at) delete DB.meta.dirty[r.id]; });
+    }
+    DB.meta.lastPull = maxTs; save(); S.sync = 'ok';
+  } catch (e) { console.error('sync', e); S.sync = 'err'; }
+  finally { syncing = false; if (!sheetOpen) render(); if (again) { again = false; scheduleSync(); } }
+}
+function listen() {
+  if (channel) sb.removeChannel(channel);
+  channel = sb.channel('items-' + DB.meta.couple)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: 'couple_id=eq.' + DB.meta.couple }, p => {
+      const row = p.new; if (!row || !row.id) return;
+      if (applyRemote(row)) {
+        save();
+        if (row.kind === 'event' && row.data.to === ME() && !row.deleted) { toast(row.data.text); }
+        if (!sheetOpen) render();
+      }
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => loadMembers().then(() => { if (!sheetOpen) render(); }))
+    .subscribe();
+}
+async function afterLogin() {
+  try {
+    await loadMembers();
+    if (!DB.meta.couple) { S.gate = true; render(); return; }
+    S.gate = false; render(); await sync(); listen(); checkPush();
+  } catch (e) { S.err = T("ما قدرتش نتصل: ") + (e.message || e); S.gate = true; render(); }
+}
+async function pair(kind) {
+  const name = ($('g-name').value || '').trim(), gender = $('g-gender').value;
+  if (!name) { S.err = T("كتب السمية ديالك"); return; }
+  S.err = '';
+  if (kind === 'create') {
+    const { data, error } = await sb.rpc('create_couple', { p_name: name, p_gender: gender });
+    if (error) { S.err = error.message; return; }
+    DB.meta.code = data;
+  } else {
+    const code = ($('g-code').value || '').trim();
+    const { error } = await sb.rpc('join_couple', { p_code: code, p_name: name, p_gender: gender });
+    if (error) { S.err = /not found/.test(error.message) ? T("الكود ما كاينش، تأكد منو") : /full/.test(error.message) ? T("هاد الكود عندو جوج ديجا") : error.message; return; }
+  }
+  await afterLogin();
+  if (kind === 'join') notifyPartner(() => '🎉 ' + T(gender === 'f' ? "{0} دخلات لحْنا" : "{0} دخل لحْنا", name));
+}
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function checkPush() {
+  try { const reg = await navigator.serviceWorker.ready; const s = await reg.pushManager.getSubscription(); S.pushOn = !!s && Notification.permission === 'granted'; } catch (e) { S.pushOn = false; }
+}
+async function enablePush() {
+  if (!CLOUD) { toast(T("خدامة غير فالنسخة الحقيقية")); return; }
+  if (!('PushManager' in window) || !CFG.VAPID_PUBLIC_KEY) { toast(T("هاد المتصفح ما كيدعمش الإشعارات")); return; }
+  const perm = await Notification.requestPermission().catch(() => 'denied');
+  if (perm !== 'granted') { toast(T("خاصك تقبل الإشعارات من الإعدادات ديال التيليفون")); return; }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(CFG.VAPID_PUBLIC_KEY) });
+    const j = sub.toJSON();
+    const { error } = await sb.from('push_subs').upsert({ endpoint: j.endpoint, user_id: S.user.id, sub: j }, { onConflict: 'endpoint' });
+    if (error) throw error;
+    S.pushOn = true; toast(T("الإشعارات خدامين ✓"));
+  } catch (e) { toast(T("ما خدماتش: ") + (e.message || e)); }
+}
+
+// ---------- start ----------
+if ('serviceWorker' in navigator && location.protocol !== 'file:' && CLOUD) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (sb) {
+  sb.auth.onAuthStateChange((ev, session) => {
+    const prev = S.user && S.user.id;
+    S.user = session ? session.user : null;
+    if (S.user && prev !== S.user.id) {
+      if (DB.meta.owner && DB.meta.owner !== S.user.id) DB = blank();
+      DB.meta.owner = S.user.id; save();
+      setTimeout(afterLogin, 0);
+    }
+    if (!S.user) { S.gate = true; }
+    render();
+  });
+  addEventListener('online', () => sync());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync(); if (DB.meta.pin && !document.querySelector('.lock')) lockScreen('check'); } });
+  if (DB.meta.couple && DB.members.length) S.gate = false;   // open instantly with saved data, then refresh
+}
+const startTab = (location.hash || '').slice(1);
+if (['home', 'rem', 'gift', 'mem', 'us'].includes(startTab)) S.tab = startTab;
+render();
+if (DB.meta.pin) lockScreen('check');
+})();
