@@ -249,3 +249,13 @@ button{cursor:pointer}
 [dir=ltr] .lovenote,[dir=ltr] h1,[dir=ltr] h2{letter-spacing:-.2px}
 
 .tpill .tt{transition:opacity .25s}.tpill.fade .tt{opacity:0}
+.seg.sm button{padding:8px 4px;font-size:12.5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;font-size:13px;box-shadow:var(--shadow)}
+.item .hic{font-size:22px;width:36px;text-align:center;flex:none}
+.hchk{display:flex;gap:6px;flex:none}
+.hchk .check{width:34px;height:34px;padding:0;overflow:hidden;opacity:.45;filter:grayscale(1)}
+.hchk .check img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.hchk .check.on{opacity:1;filter:none;box-shadow:0 0 0 2px var(--accent)}
+.nh{font-size:13px;font-weight:600;margin:4px 2px}
+.tpill{min-width:0;max-width:62vw}.tpill .tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
