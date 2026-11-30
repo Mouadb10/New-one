@@ -73,24 +73,34 @@ const IDEAS = ['نطيبو عشا جديد بجوج', 'تمشية فالكورن
 const QUIZ = [
   { id: 'food', q: 'شنو الماكلة المفضلة؟', a: ['الطاجين', 'البسطيلة', 'الكسكس', 'الحريرة'] },
   { id: 'color', q: 'شنو اللون المفضل؟', a: ['الحمر', 'الزرق', 'الكحل', 'الأخضر'] },
+  { id: 'surah', q: 'السورة اللي كيحب يسمع أكثر؟', a: ['يوسف', 'الكهف', 'الرحمن', 'الملك'] },
   { id: 'trip', q: 'فين بغا يسافر أكثر؟', a: ['تركيا', 'مرزوكة', 'مكة', 'أوروبا'] },
   { id: 'angry', q: 'شنو كيدير ملي يكون مقلق؟', a: ['كيسكت', 'كيخرج يتمشى', 'كياكل', 'كينعس'] },
+  { id: 'prophet', q: 'قصة النبي اللي كتأثر فيه أكثر؟', a: ['يوسف عليه السلام', 'موسى عليه السلام', 'إبراهيم عليه السلام', 'يونس عليه السلام'] },
   { id: 'morning', q: 'الصباح كيبدا ب...', a: ['قهوة', 'أتاي', 'التيليفون', 'الرياضة'] },
   { id: 'gift', q: 'شنو الهدية اللي كتفرحو أكثر؟', a: ['حاجة مكتوبة باليد', 'حاجة غالية', 'خرجة', 'مفاجأة صغيرة'] },
+  { id: 'sahabi', q: 'الصحابي ولا الصحابية اللي كيعجبوه أكثر؟', a: ['أبو بكر الصديق', 'عمر بن الخطاب', 'خديجة رضي الله عنها', 'علي بن أبي طالب'] },
   { id: 'season', q: 'الفصل المفضل؟', a: ['الصيف', 'الشتا', 'الربيع', 'الخريف'] },
   { id: 'night', q: 'السهرة المثالية؟', a: ['فيلم فالدار', 'عشا برا', 'العائلة', 'النعاس بكري'] },
+  { id: 'dhikr', q: 'الذكر اللي كيرتاح بيه أكثر؟', a: ['الاستغفار', 'الصلاة على النبي ﷺ', 'سبحان الله وبحمده', 'لا حول ولا قوة إلا بالله'] },
   { id: 'sweet', q: 'الحلوى المفضلة؟', a: ['الشباكية', 'كعب غزال', 'الشوكولا', 'الآيس كريم'] },
   { id: 'fear', q: 'شنو أكثر حاجة كيخاف منها؟', a: ['الظلام', 'الحشرات', 'الطيارة', 'الوحدة'] },
+  { id: 'salah', q: 'الصلاة اللي كيحس فيها براحة أكثر؟', a: ['الفجر', 'المغرب', 'العشاء', 'قيام الليل'] },
   { id: 'drink', q: 'المشروب المفضل؟', a: ['أتاي بالنعناع', 'عصير الليمون', 'قهوة نص نص', 'الما'] },
   { id: 'weekend', q: 'الويكاند المثالي؟', a: ['النعاس حتى للظهر', 'خرجة للبحر', 'زيارة العائلة', 'الدار والفيلم'] },
+  { id: 'qari', q: 'القارئ المفضل؟', a: ['مشاري العفاسي', 'عبد الباسط عبد الصمد', 'ماهر المعيقلي', 'عبد الرحمن السديس'] },
   { id: 'love', q: 'كيفاش كيبين الحب أكثر؟', a: ['بالكلام', 'بالهدايا', 'بالوقت مع بعض', 'بالعناق'] },
   { id: 'dream', q: 'شنو الحلم الكبير ديالو؟', a: ['دار كبيرة', 'السفر فالعالم', 'مشروع خاص', 'الحج'] },
+  { id: 'closer', q: 'شنو أكثر حاجة كتقربو من الله؟', a: ['الصلاة', 'قراءة القرآن', 'الصدقة', 'الدعاء'] },
   { id: 'annoy', q: 'شنو أكثر حاجة كتقلقو؟', a: ['التأخير', 'الكذب', 'الحس', 'الجوع'] },
   { id: 'animal', q: 'الحيوان المفضل؟', a: ['القط', 'الكلب', 'الطير', 'الحصان'] },
+  { id: 'deengoal', q: 'شنو بغا يحقق فالدين هاد العام؟', a: ['يحفظ سورة جديدة', 'يصلي كلشي فالوقت', 'يختم القرآن', 'يمشي للعمرة'] },
   { id: 'movie', q: 'نوع الأفلام المفضل؟', a: ['الكوميديا', 'الأكشن', 'الرومانسي', 'الرعب'] },
   { id: 'place', q: 'المدينة المفضلة فالمغرب؟', a: ['شفشاون', 'مراكش', 'أكادير', 'طنجة'] },
+  { id: 'eid', q: 'الوقت اللي كيفرح بيه أكثر فالعام؟', a: ['عيد الفطر', 'عيد الأضحى', 'رمضان', 'ليلة القدر'] },
   { id: 'cook', q: 'شنو كيطيب أحسن؟', a: ['الطاجين', 'الباسطا', 'البيض', 'والو 😅'] },
-  { id: 'memory', q: 'أحسن ذكرى معايا؟', a: ['أول لقاء', 'العرس', 'شي سفرة', 'نهار عادي زوين'] }];
+  { id: 'memory', q: 'أحسن ذكرى معايا؟', a: ['أول لقاء', 'العرس', 'شي سفرة', 'نهار عادي زوين'] },
+  { id: 'dua', q: 'شنو أكثر حاجة كيدعي بيها؟', a: ['الصحة', 'الذرية الصالحة', 'الرزق', 'الجنة'] }];
 // options shown for a question: the answerer's own list (their own answer may be custom), else the default list
 const optsOf = (q, ab) => (ab && ab.data.opts) || q.a;
 const PEACE = ['سمح ليا 🙏', 'بغيت نهضرو بالهدوء', 'عيط ليا', 'أجي نتعانقو 🫂', 'نخرجو نتمشاو', 'كنت غالط', 'ما بغيتش ننعسو زعفانين', 'نسمحو لبعضياتنا', 'نشربو قهوة ونهضرو ☕', 'عندي ليك مفاجأة صغيرة'];
@@ -267,7 +277,7 @@ function home() {
       <div class="moodrow"><div><span class="e">${MIC[po.mood] || '💬'}</span><span>${T("النهار")}<b>${esc(po.mood ? T(po.mood) : '—')}</b></span></div>
         <div><span class="e">${MIC[po.now] || '💬'}</span><span><i class="num" style="font-style:normal">${T("دابا ·")} ${esc(po.nowAt || '')}</i><b>${esc(po.now ? T(po.now) : '—')}</b></span></div></div></div>`);
   if (o) {
-    const aboutN = QUIZ.filter(q => !get(`about:${q.id}:${v}`)).length ? 1 : 0;
+    const aboutN = QUIZ.filter(q => !get(`about:${q.id}:${v}`) && !get(`skip:${q.id}:${v}`)).length ? 1 : 0;
     const guessN = QUIZ.filter(q => get(`about:${q.id}:${o}`) && !get(`guess:${q.id}:${v}`)).length;
     if (aboutN || guessN) parts.push(`<button class="card playbtn" data-goplay="1"><span class="pi">🎯</span><span class="pt"><b>${T("نلعبو")}</b><span class="muted">${guessN ? T(g(o, "{0} جاوب على {1} أسئلة، خمن!", "{0} جاوبات على {1} أسئلة، خمن!"), esc(nm(o)), guessN) : T("عندك سؤال جديد على راسك")}</span></span>${guessN + aboutN ? `<span class="pn num">${guessN + aboutN}</span>` : ''}<span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`);
   }
@@ -541,7 +551,7 @@ async function loadPhotos() {
     if (url) el.innerHTML = `<img src="${esc(url)}" alt="">`, el.classList.add('has');
   }
 }
-const QIC = { food: '🍲', color: '🎨', trip: '✈️', angry: '😤', morning: '☕', gift: '🎁', season: '🌦️', night: '🌙' };
+const QIC = { surah: '📖', prophet: '🌙', sahabi: '⭐', dhikr: '📿', salah: '🕌', qari: '🎧', closer: '🤲', deengoal: '🎯', eid: '🌙', dua: '🤲', food: '🍲', color: '🎨', trip: '✈️', angry: '😤', morning: '☕', gift: '🎁', season: '🌦️', night: '🌙' };
 function quizOpts(q, kind, list) {
   return `<div class="qz-opts">${list.map((a, i) => `<button class="qz-opt ${S.pick === i ? 'on' : ''}" data-pick="${i}"><i></i>${esc(T(a))}</button>`).join('')}
     ${kind === 'about' ? `<button class="qz-opt ${S.pick === -1 ? 'on' : ''}" data-pick="-1"><i></i>${T("شي حاجة أخرى...")}</button>${S.pick === -1 ? `<input class="qz-other" id="qz-other" placeholder="${T("كتب الجواب ديالك")}" maxlength="40">` : ''}` : ''}</div>
@@ -551,7 +561,8 @@ function quizCard() {
   const v = ME(), o = PARTNER();
   if (!o) return pairWaiting();
   const score = who => { const other = who === v ? o : v; return QUIZ.filter(q => { const gs = get(`guess:${q.id}:${who}`), ab = get(`about:${q.id}:${other}`); return gs && ab && gs.data.a === ab.data.a; }).length; };
-  const aboutTodo = QUIZ.find(q => !get(`about:${q.id}:${v}`));
+  const skipped = QUIZ.filter(q => !get(`about:${q.id}:${v}`) && get(`skip:${q.id}:${v}`));
+  const aboutTodo = QUIZ.find(q => !get(`about:${q.id}:${v}`) && !get(`skip:${q.id}:${v}`));
   const guessTodo = QUIZ.find(q => get(`about:${q.id}:${o}`) && !get(`guess:${q.id}:${v}`));
   const doneN = QUIZ.filter(q => get(`about:${q.id}:${v}`)).length + QUIZ.filter(q => get(`guess:${q.id}:${v}`)).length, total = QUIZ.length * 2;
   const head = `<div class="qz-top"><div class="qz-bar"><i style="width:${Math.round(doneN / total * 100)}%"></i></div><span class="num muted">${doneN}/${total}</span></div>
@@ -566,9 +577,9 @@ function quizCard() {
   } else if (guessTodo) {
     body = `<div class="qz-ic">${QIC[guessTodo.id] || '❓'}</div><div class="tag" style="align-self:center">${T("خمن الجواب ديال {0}", esc(nm(o)))}</div><h2 class="qz-q">${T(guessTodo.q)}</h2>${opts(guessTodo, 'guess')}`;
   } else if (aboutTodo) {
-    body = `<div class="qz-ic">${QIC[aboutTodo.id] || '❓'}</div><div class="tag" style="align-self:center">${T("جاوب على راسك")}</div><h2 class="qz-q">${T(aboutTodo.q)}</h2>${opts(aboutTodo, 'about')}`;
+    body = `<div class="qz-ic">${QIC[aboutTodo.id] || '❓'}</div><div class="tag" style="align-self:center">${T("جاوب على راسك")}</div><h2 class="qz-q">${T(aboutTodo.q)}</h2>${opts(aboutTodo, 'about')}<button class="btn ghost full" data-qskip="${aboutTodo.id}">↻ ${T("ما كيناسبنيش، بدل السؤال")}</button>`;
   } else body = `<div class="qz-ic">⏳</div><h2 class="qz-q">${T("سالينا الأسئلة لدابا")}</h2><p class="muted" style="text-align:center;margin:0">${T(g(o, "تسناو {0} يجاوب على راسو باش تخمنو.", "تسناو {0} تجاوب على راسها باش تخمنو."), esc(nm(o)))}</p>`;
-  return `<div class="card glow qz">${head}${body}</div>`;
+  return `<div class="card glow qz">${head}${body}</div>${skipped.length && !aboutTodo ? `<button class="btn ghost full" data-act="unskip">${T("رجع الأسئلة اللي بدلتي ({0})", skipped.length)}</button>` : ''}`;
 }
 function us() {
   const v = ME(), o = PARTNER(), pv = profile(v), st = settings();
@@ -881,6 +892,8 @@ document.addEventListener('click', async e => {
       if (o) { notifyPartner(() => '🎯 ' + T(g(v, "{0} جاوب على سؤال جديد على راسو. خمن الجواب!", "{0} جاوبات على سؤال جديد على راسها. خمن الجواب!"), nm(v))); setTimeout(() => sent(T("الجواب تحفظ!"), T(g(o, "دابا {0} غادي يخمن", "دابا {0} غادي تخمن"), nm(o)) + ' 🎯'), 50); }
     } else { put('guess', { qid, a }, { id: `guess:${qid}:${v}` }); S.lastGuess = { qid, a }; } }
   else if (d.act === 'nextq') { S.lastGuess = null; }
+  else if (d.qskip) { put('skip', { q: d.qskip }, { id: `skip:${d.qskip}:${v}`, private: true }); }
+  else if (d.act === 'unskip') { all('skip').filter(x => x.owner === v).forEach(x => del(x.id)); }
   else if (d.adh) { const ad = Object.assign({}, profile(v).adhkar); ad[d.adh] = !ad[d.adh]; setProfile({ adhkar: ad }); if (ad[d.adh]) toast(CLOUD ? T("غادي يوصلك التذكير فالوقت") : T("فالنسخة الحقيقية كيوصلك إشعار فالوقت")); }
   else if (d.act === 'lock') { if (DB.meta.pin) { DB.meta.pin = null; save(); toast(T("القفل طافي")); } else { lockScreen('set'); return; } }
   else if (d.act === 'push') { await enablePush(); }
