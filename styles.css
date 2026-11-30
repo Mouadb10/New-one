@@ -482,3 +482,33 @@ input,select,textarea{font-size:16px}
 .pet-stats .ps span::first-letter{font-size:12px}
 .pet-stats .ps b{font-size:12.5px;font-weight:600}
 .pet-stats .ps{max-width:100%;overflow:hidden;white-space:nowrap}.pet-need{font-size:15px;gap:3px}.pet-head>div{overflow:hidden}
+
+/* dark theme for the 2.0 pieces */
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) .pet-stats .age{background:#3a1d29;color:#ff9fb8}
+:root:not([data-theme="light"]) .pet-stats .with{background:#3a2c17;color:#ffc879}
+:root:not([data-theme="light"]) .occ-ic{background:#2c2a3a}
+:root:not([data-theme="light"]) .occ2.today{background:linear-gradient(135deg,#3a2c17,#3a1d29)}
+:root:not([data-theme="light"]) .gres{background:#2a2c3a}
+:root:not([data-theme="light"]) .gres.ok{background:#16351f;color:#7ee0a0}
+:root:not([data-theme="light"]) .h2-moods span{background:rgba(0,0,0,.28);color:#fff}
+:root:not([data-theme="light"]) .h2-moods small{color:#ffc2d0}
+:root:not([data-theme="light"]) .h2-bar{background:rgba(0,0,0,.28);color:#fff}
+:root:not([data-theme="light"]) .h2-bar .lbar{background:rgba(255,255,255,.18)}
+:root:not([data-theme="light"]) .h2-tag{background:rgba(0,0,0,.2)}
+:root:not([data-theme="light"]) .h2-msg{background:#2a1018;color:#ffd0dc}
+:root:not([data-theme="light"]) .pet-img{filter:brightness(.92)}
+}
+:root[data-theme="dark"] .pet-stats .age{background:#3a1d29;color:#ff9fb8}
+:root[data-theme="dark"] .pet-stats .with{background:#3a2c17;color:#ffc879}
+:root[data-theme="dark"] .occ-ic{background:#2c2a3a}
+:root[data-theme="dark"] .occ2.today{background:linear-gradient(135deg,#3a2c17,#3a1d29)}
+:root[data-theme="dark"] .gres{background:#2a2c3a}
+:root[data-theme="dark"] .gres.ok{background:#16351f;color:#7ee0a0}
+:root[data-theme="dark"] .h2-moods span{background:rgba(0,0,0,.28);color:#fff}
+:root[data-theme="dark"] .h2-moods small{color:#ffc2d0}
+:root[data-theme="dark"] .h2-bar{background:rgba(0,0,0,.28);color:#fff}
+:root[data-theme="dark"] .h2-bar .lbar{background:rgba(255,255,255,.18)}
+:root[data-theme="dark"] .h2-tag{background:rgba(0,0,0,.2)}
+:root[data-theme="dark"] .h2-msg{background:#2a1018;color:#ffd0dc}
+:root[data-theme="dark"] .pet-img{filter:brightness(.92)}
