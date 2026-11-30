@@ -1222,21 +1222,19 @@ function gInfo(k) {
   const b = document.querySelector('.pop [data-gopen]'); if (b) b.onclick = () => { const c = document.querySelector('.pop [data-close]'); if (c) c.click(); gOpen(k); };
 }
 function gOpen(k) {
-  const n = gNight(), v = ME();
-  if (n && n.due && n.picker === v) { put('gnight', { game: k, by: v, at: Date.now(), day: todayISO() }); const G = GAMES.find(y => y[0] === k); notifyPartner(() => `🎮 ${T(g2(v, "{0} اختار نلعبو: {1}", "{0} اختارت نلعبو: {1}"), nm(v), T(G[2]))}`); }
   S.game = k; S.lastGuess = null; S.memPick = null; S.tab = 'play'; scrollTo(0, 0); render();
 }
 function gTileBind() {
-  document.querySelectorAll('.gcard2').forEach(el => { if (el.dataset.b) return; el.dataset.b = 1; let tm = null;
+  document.querySelectorAll('#app .gcard2').forEach(el => { if (el.dataset.b) return; el.dataset.b = 1; let tm = null;
     el.addEventListener('pointerdown', () => { tm = setTimeout(() => { tm = 'long'; gInfo(el.dataset.gopen); }, 500); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => { if (tm && tm !== 'long') clearTimeout(tm); }));
     el.addEventListener('click', e => { e.stopPropagation(); if (tm === 'long') { tm = null; return; } tm = null; gOpen(el.dataset.gopen); });
     el.addEventListener('contextmenu', e => e.preventDefault()); });
 }
 function gamesScr() {
-  const o = PARTNER(), cur = S.game, n = o && gNight(), myTurn = n && n.due && n.picker === ME();
+  const o = PARTNER(), cur = S.game;
   if (!cur) return `<h2>🎯 ${T("نلعبو")}</h2>${o ? scoreCard() + gNightCard() : ''}
-    <div class="ggrid">${GAMES.map(([k, ic, l]) => `<div class="gcard2 ${myTurn ? 'pick' : ''}" role="button" tabindex="0" data-gopen="${k}"><span class="gc-ic">${ic}</span><b>${T(l)}</b><span class="muted">${T(GDESC[k][0])}</span></div>`).join('')}</div>
+    <div class="ggrid">${GAMES.map(([k, ic, l]) => `<div class="gcard2" role="button" tabindex="0" data-gopen="${k}"><span class="gc-ic">${ic}</span><b>${T(l)}</b><span class="muted">${T(GDESC[k][0])}</span></div>`).join('')}</div>
     <p class="muted" style="text-align:center;margin:0;font-size:12.5px">${T("ضغط مطول على شي لعبة باش تشوف كيفاش كتلعب")}</p>`;
   const G = GAMES.find(x => x[0] === cur) || GAMES[0];
   const head = `<div class="row" style="gap:8px"><button class="iconb" data-game="" aria-label="${T("رجوع")}">${LANG === 'en' ? '←' : '→'}</button><h2>${G[1]} ${T(G[2])}</h2></div>
@@ -1319,7 +1317,8 @@ function gHandle(d, t) {
   if (d.game !== undefined) { S.game = d.game || null; S.lastGuess = null; S.memPick = null; scrollTo(0, 0); return true; }
   if (d.gnext) { S.gOff = Object.assign({}, S.gOff, { [d.gnext]: ((S.gOff || {})[d.gnext] || 0) + 1 }); S.memPick = null; return true; }
   if (d.ghead) { headPlay(d.ghead); return 'stop'; }
-  if (d.gpick) { put('gnight', { game: d.gpick, by: v, at: Date.now(), day: todayISO() }); S.tab = 'play'; S.game = d.gpick; scrollTo(0, 0);
+  if (d.act === 'gpicksheet') { popup(`<div class="pop-big">🎮</div><h2 style="text-align:center;margin:4px 0 10px">${T("شنو غادي نلعبو الليلة؟")}</h2><div class="ggrid">${GAMES.map(([k, ic, l]) => `<button type="button" class="gcard2" data-gpick="${k}"><span class="gc-ic">${ic}</span><b>${T(l)}</b></button>`).join('')}</div><button type="button" class="btn ghost full" style="margin-top:10px" data-close>${T("لغي")}</button>`, { emo: '🎮', tone: 'warm' }); return 'stop'; }
+  if (d.gpick) { close(); put('gnight', { game: d.gpick, by: v, at: Date.now(), day: todayISO() }); S.tab = 'play'; S.game = d.gpick; scrollTo(0, 0);
     const G = GAMES.find(y => y[0] === d.gpick); notifyPartner(() => `🎮 ${T(g2(v, "{0} اختار نلعبو: {1}", "{0} اختارت نلعبو: {1}"), nm(v), T(G[2]))}`); return true; }
   if (d.gadd) { gAddSheet(d.gadd); return 'stop'; }
   if (d.gans) { const [g, k, a] = d.gans.split('|'); put('gans', { g, k, a, at: Date.now() }, { id: `ga:${g}:${k}:${v}` });
@@ -1385,8 +1384,7 @@ function gNightCard(home) {
   const n = gNight(); if (!n) return ''; const v = ME(), o = PARTNER();
   if (!n.due) return home ? '' : `<div class="card gnight"><b>🎮 ${T("اللعبة الجاية")}</b><div class="muted" style="font-size:13px">${n.nextIn <= 1 ? T("غدا") : T("بعد {0}", dysT(n.nextIn))} · ${n.picker === v ? T("الدور عليك تختار") : T(g(o, "الدور على {0} يختار", "الدور على {0} تختار"), esc(nm(o)))}</div>
     ${n.list.length ? `<div class="list" style="gap:4px;margin-top:8px;font-size:13.5px">${n.list.slice(0, 4).map(x => { const G = GAMES.find(y => y[0] === x.data.game) || GAMES[0]; return `<div class="row between"><span>✓ ${G[1]} ${T(G[2])}</span><span class="muted">${esc(nm(x.data.by))} · ${fmtDate(x.data.day)}</span></div>`; }).join('')}</div>` : ''}</div>`;
-  if (n.picker === v) return home ? `<button class="card gnight due playbtn" data-tab="play"><span class="pi">🎮</span><span class="pt"><b>${T("وقت اللعب! الدور عليك تختار")}</b><span class="muted">${T("ضغط وختار اللعبة")}</span></span></button>`
-    : `<div class="card gnight due"><b>🎮 ${T("وقت اللعب! الدور عليك تختار")}</b><div class="muted" style="font-size:13px">${T("ختار شي لعبة من تحت 👇")}</div></div>`;
+  if (n.picker === v) return `<div class="card gnight due"><b>🎮 ${T("وقت اللعب! الدور عليك تختار")}</b><div class="muted" style="font-size:13px">${T("ختار اللعبة اللي غادي تلعبو الليلة")}</div><button class="btn" style="margin-top:8px;padding:8px 14px;font-size:13.5px" data-act="gpicksheet">🎮 ${T("ختار اللعبة")}</button></div>`;
   return `<div class="card gnight due"><b>🎮 ${T("وقت اللعب!")}</b><div class="muted" style="font-size:13px">${T(g(o, "الدور على {0} يختار اللعبة", "الدور على {0} تختار اللعبة"), esc(nm(o)))}</div><button class="btn ghost" style="margin-top:8px;padding:7px 12px;font-size:13px" data-sig="${esc('🎮 ' + T("يلاه نلعبو! ختار اللعبة"))}">🔔 ${T("فكرو")}</button></div>`;
 }
 const HEADG = ['head', '🤳', 'التيليفون فوق راسك'];

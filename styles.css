@@ -590,3 +590,4 @@ input,select,textarea{font-size:16px}
 .gcard2.pick{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset,var(--shadow)}
 .ghow{padding:12px 16px}.ghow summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--accent);list-style:none}.ghow summary::-webkit-details-marker{display:none}.ghow p{margin:8px 0 0;font-size:14px;line-height:1.7;color:var(--ink)}
 .avs-in{border:0;background:transparent;padding:0;cursor:pointer;display:flex;align-items:center}.avs-in+.avs-in{margin-inline-start:-6px}
+.pop .ggrid .gcard2{padding:12px 8px;box-shadow:none}.pop .gcard2 .gc-ic{font-size:28px}.pop .gcard2 b{font-size:13px;color:var(--ink)}
