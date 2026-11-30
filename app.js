@@ -278,7 +278,7 @@ function home() {
         <div><span class="e">${MIC[po.now] || '💬'}</span><span><i class="num" style="font-style:normal">${T("دابا ·")} ${esc(po.nowAt || '')}</i><b>${esc(po.now ? T(po.now) : '—')}</b></span></div></div></div>`);
   if (o) {
     const aboutN = QUIZ.filter(q => !get(`about:${q.id}:${v}`) && !get(`skip:${q.id}:${v}`)).length ? 1 : 0;
-    const guessN = QUIZ.filter(q => get(`about:${q.id}:${o}`) && !get(`guess:${q.id}:${v}`)).length;
+    const guessN = QUIZ.filter(q => get(`about:${q.id}:${o}`) && !get(`guess:${q.id}:${v}`)).length + cqFor(v).length;
     if (aboutN || guessN) parts.push(`<button class="card playbtn" data-goplay="1"><span class="pi">🎯</span><span class="pt"><b>${T("نلعبو")}</b><span class="muted">${guessN ? T(g(o, "{0} جاوب على {1} أسئلة، خمن!", "{0} جاوبات على {1} أسئلة، خمن!"), esc(nm(o)), guessN) : T("عندك سؤال جديد على راسك")}</span></span>${guessN + aboutN ? `<span class="pn num">${guessN + aboutN}</span>` : ''}<span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`);
   }
   if (o) { const sk = daysToWd(wdOf(st, 'sessDay', 0)), ow = wdOf(st, 'outDay', 5), nT = all('topic').filter(x => x.data.sess >= sessDate() && !x.data.d).length;
@@ -557,6 +557,20 @@ function quizOpts(q, kind, list) {
     ${kind === 'about' ? `<button class="qz-opt ${S.pick === -1 ? 'on' : ''}" data-pick="-1"><i></i>${T("شي حاجة أخرى...")}</button>${S.pick === -1 ? `<input class="qz-other" id="qz-other" placeholder="${T("كتب الجواب ديالك")}" maxlength="40">` : ''}` : ''}</div>
     <button class="btn full" data-qsubmit="${kind}|${q.id}" ${S.pick === null || S.pick === undefined ? 'disabled style="opacity:.4"' : ''}>${kind === 'about' ? T("صيفط الجواب") : T("التالي")}</button>`;
 }
+// ---------- questions you write for your partner ----------
+const cqFor = u => all('cq').filter(x => x.data.to === u && x.data.ans === undefined).sort((a, b) => (a.data.at || 0) - (b.data.at || 0));
+function cqCard(x) {
+  const opts = x.data.opts || [];
+  return `<div class="card glow qz"><div class="qz-ic">💭</div><div class="tag" style="align-self:center">${T(g(x.owner, "سؤال من عند {0}", "سؤال من عند {0}"), esc(nm(x.owner)))}</div><h2 class="qz-q">${esc(x.data.q)}</h2>
+    ${opts.length ? `<div class="qz-opts">${opts.map((a, i) => `<button class="qz-opt ${S.pick === i ? 'on' : ''}" data-pick="${i}"><i></i>${esc(a)}</button>`).join('')}</div>` : `<textarea id="cq-ans" rows="3" placeholder="${T("كتب الجواب ديالك")}" style="width:100%"></textarea>`}
+    <button class="btn full" data-cqans="${x.id}">${T("صيفط الجواب")}</button></div>`;
+}
+function myCqList() {
+  const v = ME(), o = PARTNER(); if (!o) return '';
+  const mine = all('cq').filter(x => x.owner === v).sort((a, b) => (b.data.at || 0) - (a.data.at || 0));
+  return `<button class="btn ghost full" data-act="askq">💭 ${T("سول {0} شي سؤال", esc(nm(o)))}</button>
+    ${mine.length ? `<div class="muted nh">${T("الأسئلة ديالي ل{0}", esc(nm(o)))}</div><div class="list">${mine.map(x => `<div class="item"><div class="body"><div class="t">${esc(x.data.q)}</div>${x.data.ans !== undefined ? `<div class="why">❤ ${esc(x.data.ans)}</div>` : `<div class="muted" style="font-size:13px">${T("كنتسناو الجواب...")}</div>`}</div><button class="del" data-del="${x.id}" aria-label="${T("مسح")}">✕</button></div>`).join('')}</div>` : ''}`;
+}
 function quizCard() {
   const v = ME(), o = PARTNER();
   if (!o) return pairWaiting();
@@ -567,7 +581,8 @@ function quizCard() {
   const doneN = QUIZ.filter(q => get(`about:${q.id}:${v}`)).length + QUIZ.filter(q => get(`guess:${q.id}:${v}`)).length, total = QUIZ.length * 2;
   const head = `<div class="qz-top"><div class="qz-bar"><i style="width:${Math.round(doneN / total * 100)}%"></i></div><span class="num muted">${doneN}/${total}</span></div>
     <div class="qz-score"><span><img src="${face(v)}" alt="">${esc(nm(v))} <b class="num">${score(v)}</b></span><span class="muted">${T("ضد")}</span><span><b class="num">${score(o)}</b> ${esc(nm(o))}<img src="${face(o)}" alt=""></span></div>`;
-  const last = S.lastGuess;
+  const last = S.lastGuess, cq = !last && cqFor(v)[0];
+  if (cq) return cqCard(cq);
   const opts = (q, kind) => quizOpts(q, kind, kind === 'guess' ? optsOf(q, get(`about:${q.id}:${o}`)) : q.a);
   let body;
   if (last) {
@@ -694,7 +709,7 @@ function render() {
   if (CLOUD && S.gate) { app.innerHTML = gateScreen(); tabs.parentElement.hidden = true; fab.hidden = true; return; }
   tabs.parentElement.hidden = false;
   if (CLOUD && ME() && DB.meta.couple && profile(ME()).lang !== LANG) setProfile({ lang: LANG });   // so the partner's notifications reach me in my language
-  const scr = { home, rem: todoScr, play: () => `<h2>🎯 ${T("نلعبو")}</h2><p class="muted" style="margin-top:-4px">${T("شكون كيعرف الآخر كثر؟")}</p>${quizCard()}`, gift: gifts, mem: memories, us }[S.tab]();
+  const scr = { home, rem: todoScr, play: () => `<h2>🎯 ${T("نلعبو")}</h2><p class="muted" style="margin-top:-4px">${T("شكون كيعرف الآخر كثر؟")}</p>${quizCard()}${myCqList()}`, gift: gifts, mem: memories, us }[S.tab]();
   const sw = !CLOUD ? `<div class="who" role="group" aria-label="${T("شوف التطبيق من تيليفون")}">${DB.members.map(m => `<button class="${S.demoMe === m.user_id ? 'on' + (m.gender === 'f' ? ' h' : '') : ''}" data-demo="${m.user_id}">${esc(m.name)}</button>`).join('')}</div>` : `<span class="sync ${S.sync}"><i></i>${S.sync === 'busy' ? T("كنزامن") : S.sync === 'err' ? T("ما تزامنش") : S.sync === 'off' ? T("بلا انترنت") : ''}</span>`;
   const v = ME(), o = PARTNER();
   const avs = `<div class="avs">${[v, o].filter(Boolean).map(id => `<img src="${face(id)}" alt="${esc(nm(id))}">`).join('')}</div>`;
@@ -883,6 +898,17 @@ document.addEventListener('click', async e => {
   else if (d.act === 'idea') { let n; do { n = IDEAS[Math.floor(Math.random() * IDEAS.length)]; } while (n === S.idea); S.idea = n; }
   else if (d.pick !== undefined) { S.pick = +d.pick; }
   else if (d.goplay) { S.pick = null; S.tab = 'play'; scrollTo(0, 0); }
+  else if (d.act === 'askq') {
+    sheet(`<h2>💭 ${T("سؤال ل{0}", esc(nm(o)))}</h2><label>${T("السؤال")}<input name="q" required placeholder="${T("مثلا: شنو أكثر حاجة كتخوفك؟")}"></label>
+      <p class="muted" style="margin:0;font-size:13px">${T("اختيارات (اختياري). إلا خليتيهم خاويين كتجاوب بالكتابة.")}</p>
+      <div class="grid2">${[1, 2, 3, 4].map(i => `<input name="o${i}" placeholder="${i}">`).join('')}</div>`,
+      f => { const opts = [f.o1, f.o2, f.o3, f.o4].map(x => (x || '').trim()).filter(Boolean); put('cq', { q: f.q.trim(), to: o, at: Date.now(), ...(opts.length >= 2 ? { opts } : {}) });
+        notifyPartner(() => `💭 ${T(g(v, "{0} سولك: {1}", "{0} سولاتك: {1}"), nm(v), f.q.trim())}`); toast(T("وصل إشعار ل{0}", nm(o))); });
+    return;
+  }
+  else if (d.cqans) { const x = get(d.cqans); if (!x) return; let ans;
+    if (x.data.opts) { if (S.pick === null || S.pick === undefined) return; ans = x.data.opts[S.pick]; } else { ans = (($('cq-ans') || {}).value || '').trim(); if (!ans) { toast(T("كتب الجواب ديالك")); return; } }
+    S.pick = null; put('cq', { ans }, { id: x.id }); notifyPartner(() => `💭 ${T(g(v, "{0} جاوب على السؤال ديالك: {1}", "{0} جاوبات على السؤال ديالك: {1}"), nm(v), x.data.q)}`); toast(T("وصل إشعار ل{0}", nm(o))); }
   else if (d.qsubmit) { const [kind, qid] = d.qsubmit.split('|'), a = S.pick; if (a === null || a === undefined) return; S.pick = null;
     if (kind === 'about') {
       const q = QUIZ.find(x => x.id === qid); let data = { qid, a, day: todayISO() };
