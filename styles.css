@@ -466,3 +466,6 @@ button.avs{border:0;background:transparent;padding:0;cursor:pointer;display:flex
 .h2-note{margin-top:10px;margin-bottom:8px}
 .h2-note.long{-webkit-line-clamp:2}
 .ll-rem{margin-top:6px;font-size:13px;color:var(--muted);background:var(--accent-soft);border-radius:12px;padding:7px 10px}.ll-rem b{color:var(--accent)}
+/* no double-tap zoom, and no zoom when typing on iPhone */
+html,body,button,a,input,select,textarea,label{touch-action:manipulation}
+input,select,textarea{font-size:16px}
