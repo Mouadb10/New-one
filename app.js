@@ -282,7 +282,10 @@ function home() {
     const guessN = QUIZ.filter(q => get(`about:${q.id}:${o}`) && !get(`guess:${q.id}:${v}`)).length + cqFor(v).length;
     parts.push(`<button class="card playbtn" data-goplay="1"><span class="pi">🎯</span><span class="pt"><b>${T("نلعبو")}</b><span class="muted">${guessN ? T(g(o, "{0} جاوب على {1} أسئلة، خمن!", "{0} جاوبات على {1} أسئلة، خمن!"), esc(nm(o)), guessN) : aboutN ? T("عندك سؤال جديد على راسك") : T("سول {0} شي سؤال", esc(nm(o)))}</span></span>${guessN + aboutN ? `<span class="pn num">${guessN + aboutN}</span>` : ''}<span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`);
   }
+  if (ramOn()) { const y = ramKey(), dn = Array.from({ length: 30 }, (_, i) => get(`juz:${y}:${i + 1}`)).filter(Boolean).length, rd = ramDay();
+    parts.splice(Math.min(parts.length, 2), 0, `<button class="card playbtn" data-go2="us:ramadan"><span class="pi">🌙</span><span class="pt"><b>${T("رمضان مبارك")}${rd ? ' · ' + T("النهار {0}", rd) : ''}</b><span class="lbar"><i style="width:${dn / 30 * 100}%"></i></span><span class="muted" style="font-size:12.5px">${T("الختمة {0}/30", dn)}</span></span><span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`); }
   if (o) { const sk = daysToWd(wdOf(st, 'sessDay', 0)), ow = wdOf(st, 'outDay', 5), nT = all('topic').filter(x => x.data.sess >= sessDate() && !x.data.d).length;
+    if (sk <= 1) parts.splice(Math.min(parts.length, 2), 0, `<button class="card playbtn rep-in" data-go2="us:sunday"><span class="pi">📊</span><span class="pt"><b>${T("التقرير ديال السيمانة واجد")}</b><span class="muted">${T("قراوه قبل {0}", esc(sessName()))}</span></span><span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`);
     parts.push(`<button class="card playbtn" data-go2="us:sunday"><span class="pi">🗣️</span><span class="pt"><b>${esc(sessName())} · ${relDay(sk)}</b><span class="muted">${T("{0} مواضيع مقيدين", nT)}${ow >= 0 ? ` · 🚶 ${T("الخرجة")} ${relDay(daysToWd(ow))}` : ''}</span></span><span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`); }
   if (o) {
     const fresh = jarFor(v).filter(x => !x.data.drawn);
@@ -345,6 +348,48 @@ const wdOf = (st, k, def) => st[k] === undefined || st[k] === '' ? def : +st[k];
 const daysToWd = wd => (wd - today().getDay() + 7) % 7;
 const sessDate = () => { const d = today(); d.setDate(d.getDate() + daysToWd(wdOf(settings(), 'sessDay', 0))); return isoDay(d); };
 const sessName = () => T("جلسة {0}", T(WD[wdOf(settings(), 'sessDay', 0)]));
+// ---------- Ramadan mode: shared khatma (30 juz), dua of the day; on automatically during Ramadan (dates approximate) or by hand ----------
+const RAMADAN = [['2027-02-08', '2027-03-09'], ['2028-01-28', '2028-02-26'], ['2029-01-16', '2029-02-14']];
+const ramNow = () => { const t = todayISO(); return RAMADAN.find(([a, b]) => t >= a && t <= b); };
+const ramOn = () => settings().ramadan === 'on' || (settings().ramadan !== 'off' && !!ramNow());
+const ramKey = () => (ramNow() || [String(today().getFullYear())])[0].slice(0, 4);
+const ramDay = () => { const r = ramNow(); return r ? Math.round((today() - dayStart(r[0])) / 864e5) + 1 : null; };
+const DUAS = ['اللهم إنك عفو تحب العفو فاعف عني', 'ربنا آتنا في الدنيا حسنة وفي الآخرة حسنة وقنا عذاب النار', 'اللهم أعني على ذكرك وشكرك وحسن عبادتك', 'ذهب الظمأ وابتلت العروق وثبت الأجر إن شاء الله',
+  'ربنا هب لنا من أزواجنا وذرياتنا قرة أعين واجعلنا للمتقين إماما', 'ربنا تقبل منا إنك أنت السميع العليم', 'يا مقلب القلوب ثبت قلبي على دينك'];
+function ramadanScr() {
+  const v = ME(), o = PARTNER(), y = ramKey(), juz = n => get(`juz:${y}:${n}`), done = Array.from({ length: 30 }, (_, i) => juz(i + 1)).filter(Boolean).length, rd = ramDay();
+  const dua = DUAS[((rd || today().getDate()) - 1) % DUAS.length];
+  return `<div class="card glow" style="text-align:center"><div style="font-size:40px">🌙</div><h2 style="margin:4px 0">${T("رمضان مبارك")}</h2>${rd ? `<div class="muted">${T("النهار {0} من رمضان", rd)}</div>` : ''}</div>
+  <div class="card"><div class="row between"><h3>📖 ${T("الختمة ديالنا")}</h3><span class="pill gold num">${done}/30</span></div><div class="lbar big" style="margin:8px 0"><i style="width:${done / 30 * 100}%"></i></div>
+    <div class="juz">${Array.from({ length: 30 }, (_, i) => { const j = juz(i + 1); return `<button class="${j ? 'on' + (fem(j.owner) ? ' h' : '') : ''}" data-juz="${i + 1}">${i + 1}${j ? `<small>${esc(nm(j.owner)).slice(0, 5)}</small>` : ''}</button>`; }).join('')}</div>
+    <p class="muted" style="margin:8px 0 0;font-size:13px">${T("ضغط على الجزء اللي قريتي. كل واحد كيقرا جزء ونكملو الختمة بجوج.")}</p></div>
+  <div class="card"><h3>🤲 ${T("دعاء النهار")}</h3><p style="font-size:18px;line-height:1.9;margin:8px 0">${esc(dua)}</p>
+    ${o ? `<button class="btn ghost" data-sig="${esc('🤲 ' + dua)}">${T("صيفطو ل{0}", esc(nm(o)))}</button>` : ''}</div>
+  <div class="card"><div class="setrow"><span>${T("وضع رمضان")}</span><select id="s-ram"><option value="" ${!settings().ramadan ? 'selected' : ''}>${T("أوتوماتيك")}</option><option value="on" ${settings().ramadan === 'on' ? 'selected' : ''}>${T("مشعول")}</option><option value="off" ${settings().ramadan === 'off' ? 'selected' : ''}>${T("مطفي")}</option></select></div></div>`;
+}
+// weekly report: the 7 days before the talk
+function weekReport() {
+  const v = ME(), o = PARTNER(), end = Date.now(), start = end - 7 * 864e5, inW = t => t > start && t <= end, at = x => x.data.at || x.updated_at || 0;
+  const per = u => ({ thanks: all('thank').filter(x => x.owner === u && inW(at(x))).length, deeds: all('deed').filter(x => x.owner === u && inW(at(x))).length,
+    tasks: all('tdone').filter(x => x.owner === u && inW(at(x))).length, habits: all('hdone').filter(x => x.owner === u && inW(at(x))).length,
+    asked: all('task').filter(x => x.owner === u && inW(x.updated_at || 0)).length });
+  const a = per(v), b = per(o);
+  const tog = all('tog').filter(x => x.data.ok && inW(x.data.okAt || 0)), ci = all('ci').filter(x => inW(x.data.ansAt || 0)).length;
+  const games = ['about', 'guess'].reduce((n, k) => n + all(k).filter(x => inW(at(x))).length, 0) + all('cq').filter(x => inW(x.data.ansAt || 0)).length;
+  const mems = all('mem').filter(x => inW(x.updated_at || 0)).length, open = all('task').filter(x => x.data.ok !== false && x.data.rep === 'once' && !taskDone(x));
+  const best = all('habit').map(h => [h, habitStreak(h)]).sort((p, q) => q[1] - p[1])[0];
+  const rows = [['🙏', T("شكر"), a.thanks, b.thanks], ['💪', T("حوايج درنا لبعضياتنا"), a.deeds, b.deeds], ['✅', T("مهام تسالاو"), a.tasks, b.tasks], ['⭐', T("عادات"), a.habits, b.habits]];
+  return `<div class="card report"><h3>📊 ${T("تقرير السيمانة")}</h3><p class="muted" style="margin:2px 0 8px;font-size:12.5px">${fmtDate(isoDay(new Date(start)))} ← ${fmtDate(todayISO())}</p>
+    <table class="rtab"><tr><th></th><th>${esc(nm(v))}</th><th>${esc(nm(o))}</th></tr>${rows.map(([ic, l, x, y]) => `<tr><td>${ic} ${l}</td><td class="num">${x}</td><td class="num">${y}</td></tr>`).join('')}</table>
+    <div class="list" style="gap:4px;margin-top:10px;font-size:14px">
+      <div>🤝 ${T("درتو مع بعض {0} حوايج", tog.length)}${tog.length ? ': ' + tog.slice(0, 3).map(x => esc(T(x.data.t))).join('، ') : ''}</div>
+      <div>💬 ${T("{0} أسئلة سريعة تجاوبو · {1} أجوبة فاللعب", ci, games)}</div>
+      ${best && best[1] ? `<div>🔥 ${T("أحسن سلسلة: {0} ({1})", esc(T(best[0].data.t)), best[1])}</div>` : ''}
+      ${mems ? `<div>📸 ${T("{0} ذكريات جداد", mems)}</div>` : ''}
+      ${open.length ? `<div>⏳ ${T("مازال: {0}", open.map(x => esc(T(x.data.t))).join('، '))}</div>` : ''}
+    </div>
+    <p class="muted" style="margin:8px 0 0;font-size:12.5px">${T("هضرو عليه فالجلسة: شنو عجبكم وشنو تحسنو.")}</p></div>`;
+}
 function sundayScr() {
   const st = settings(), v = ME(), sd = sessDate(), sw = wdOf(st, 'sessDay', 0), ow = wdOf(st, 'outDay', 5);
   const tp = all('topic'), cur = tp.filter(x => x.data.sess >= sd).sort((a, b) => (a.data.d ? 1 : 0) - (b.data.d ? 1 : 0) || a.updated_at - b.updated_at);
@@ -354,6 +399,7 @@ function sundayScr() {
   const opt = (id, val) => `<select id="${id}">${ow >= -1 && id === 's-out' ? `<option value="-1" ${val === -1 ? 'selected' : ''}>${T("بلا")}</option>` : ''}${WD.map((w, i) => `<option value="${i}" ${val === i ? 'selected' : ''}>${T(w)}</option>`).join('')}</select>`;
   return `<div class="card glow" style="text-align:center"><div class="muted">${esc(sessName())}</div><div class="num" style="font-size:40px;font-weight:700;color:var(--accent)">${k === 0 ? T("اليوم") : k}</div><div class="muted">${k === 0 ? fmtDate(sd) : T("أيام باقية") + ' · ' + fmtDate(sd)}</div>
     ${ow >= 0 ? `<div class="pill gold" style="margin-top:8px;display:inline-block">🚶 ${T("الخرجة ديال {0}", T(WD[ow]))} · ${relDay(daysToWd(ow))}</div>` : ''}</div>
+  ${PARTNER() && (k <= 1 || S.showRep) ? weekReport() : PARTNER() ? `<button class="btn ghost full" data-act="showrep">📊 ${T("شوف تقرير السيمانة دابا")}</button>` : ''}
   <div class="muted nh">${T("المواضيع ديال هاد الجلسة")}</div>
   <div class="list">${cur.map(row).join('') || `<p class="muted" style="margin:0">${T("قيدو هنا أي حاجة بغيتو تهضرو عليها، ولا بغيتو تتفكروها.")}</p>`}</div>
   ${TOPIC_IDEAS.some(t => !used.has(t)) ? `<div class="chips">${TOPIC_IDEAS.filter(t => !used.has(t)).map(t => `<button class="chip" data-addtopic="${esc(t)}">+ ${T(t)}</button>`).join('')}</div>` : ''}
@@ -364,16 +410,33 @@ function sundayScr() {
 const THANK_IDEAS = ['شكرا على القهوة ديال الصباح', 'شكرا حيت سمعتيني', 'شكرا على الصبر ديالك', 'شكرا على العشا', 'شكرا حيت ضحكتيني', 'شكرا حيت كتعاوني'];
 const jarFor = u => all('thank').filter(x => x.data.to === u);
 // ---------- daily love touch: an idea suited to the partner (words to send, or something to do); nothing is sent without your OK ----------
+// love languages: w = words, t = quality time, g = gifts, s = acts of service, p = physical touch
+const LL = [['w', 'الكلام الزوين', '💬'], ['t', 'الوقت مع بعض', '⏳'], ['g', 'الهدايا', '🎁'], ['s', 'المساعدة', '🤲'], ['p', 'العناق واللمسة', '🫂']];
 const TOUCH = {
-  f: [['say', 'راكي زوينة بزاف اليوم 😍'], ['do', 'جيب ليها وردة ولا شوكولا فالطريق'], ['say', 'الضحكة ديالك كتنسيني كلشي'], ['do', 'عاونها فالكوزينة بلا ما تطلب'], ['say', 'محظوظ بيك بزاف'],
-    ['say', 'العينين ديالك كيحمقوني'], ['do', 'صاوب ليها أتاي ولا قهوة'], ['say', 'نتي أحسن حاجة وقعات ليا'], ['do', 'ديها لشي بلاصة كتبغيها'], ['say', 'شكرا حيت كتهلاي فيا وفالدار'], ['say', 'كنبغيك كثر من البارح']],
-  m: [['say', 'فخورة بيك بزاف ❤'], ['do', 'طيبي ليه الماكلة اللي كيبغي'], ['say', 'شكرا على التعب ديالك فالخدمة'], ['do', 'سوليه على نهارو وسمعي ليه مزيان'], ['say', 'راك راجل مزيان وأنا محظوظة بيك'],
-    ['do', 'دلكي ليه كتافو ملي يرجع عيان'], ['say', 'كنحس بالأمان معاك'], ['do', 'خليه يرتاح شوية بوحدو ملي يرجع'], ['say', 'أنا معاك فكل حاجة'], ['say', 'كنثيق فيك بزاف'], ['do', 'شجعيه على شي حاجة كيخدم عليها']]
+  f: [['say', 'راكي زوينة بزاف اليوم 😍', 'w'], ['do', 'جيب ليها وردة ولا شوكولا فالطريق', 'g'], ['say', 'الضحكة ديالك كتنسيني كلشي', 'w'], ['do', 'عاونها فالكوزينة بلا ما تطلب', 's'], ['say', 'محظوظ بيك بزاف', 'w'],
+    ['say', 'العينين ديالك كيحمقوني', 'w'], ['do', 'صاوب ليها أتاي ولا قهوة', 's'], ['say', 'نتي أحسن حاجة وقعات ليا', 'w'], ['do', 'ديها لشي بلاصة كتبغيها', 't'], ['say', 'شكرا حيت كتهلاي فيا وفالدار', 'w'], ['say', 'كنبغيك كثر من البارح', 'w'],
+    ['do', 'عنقها مزيان ملي ترجع للدار', 'p'], ['do', 'جلسو 20 دقيقة بلا تيليفون', 't'], ['do', 'شري ليها شي حاجة صغيرة كتبغيها', 'g'], ['do', 'شد ليها يدها فالطريق', 'p'], ['do', 'خلص شي خدمة ديال الدار كانت عليها', 's']],
+  m: [['say', 'فخورة بيك بزاف ❤', 'w'], ['do', 'طيبي ليه الماكلة اللي كيبغي', 's'], ['say', 'شكرا على التعب ديالك فالخدمة', 'w'], ['do', 'سوليه على نهارو وسمعي ليه مزيان', 't'], ['say', 'راك راجل مزيان وأنا محظوظة بيك', 'w'],
+    ['do', 'دلكي ليه كتافو ملي يرجع عيان', 'p'], ['say', 'كنحس بالأمان معاك', 'w'], ['do', 'خليه يرتاح شوية بوحدو ملي يرجع', 's'], ['say', 'أنا معاك فكل حاجة', 'w'], ['say', 'كنثيق فيك بزاف', 'w'], ['do', 'شجعيه على شي حاجة كيخدم عليها', 'w'],
+    ['do', 'عنقيه مزيان ملي يرجع للدار', 'p'], ['do', 'جلسو 20 دقيقة بلا تيليفون', 't'], ['do', 'شري ليه شي حاجة صغيرة كيبغيها', 'g'], ['do', 'خرجو تتمشاو شوية مع بعض', 't'], ['do', 'وجدي ليه حوايجو للغد', 's']]
 };
+const llOf = u => (profile(u) || {}).ll || [];
 function todayTouch() {
   const o = PARTNER(); if (!o) return null;
-  const list = TOUCH[fem(o) ? 'f' : 'm'], t = today(), n = Math.floor(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 864e5) + (S.touchShift || 0);
+  const all_ = TOUCH[fem(o) ? 'f' : 'm'], ll = llOf(o), pref = all_.filter(x => ll.includes(x[2]));
+  // mostly ideas in the partner's love languages, sometimes the others too
+  const t = today(), n = Math.floor(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 864e5) + (S.touchShift || 0);
+  const list = pref.length && n % 4 !== 3 ? pref : all_;
   return list[((n % list.length) + list.length) % list.length];
+}
+function llCard() {
+  const v = ME(), o = PARTNER(), mine = llOf(v), his = llOf(o), name = k => { const x = LL.find(l => l[0] === k); return x ? x[2] + ' ' + T(x[1]) : ''; };
+  return `<div class="card"><h3>💘 ${T("لغة الحب")}</h3>
+    ${!mine.length || S.llEdit ? `<p class="muted" style="margin:6px 0 8px;font-size:13px">${T("اختار جوج حوايج كيخليوك تحس بالحب أكثر. لمسة اليوم ديال {0} غادي تولي على حسابهم.", esc(nm(o)))}</p>
+      <div class="chips">${LL.map(([k, l, ic]) => `<button class="chip ${(S.llPick || mine).includes(k) ? 'on' : ''}" data-llpick="${k}">${ic} ${T(l)}</button>`).join('')}</div>
+      <button class="btn full" style="margin-top:10px" data-act="llsave">${T("حفظ")}</button>`
+    : `<div class="list" style="gap:6px;margin-top:8px"><div class="row between"><span>${T("أنا")}</span><b>${mine.map(name).join(' · ')}</b></div><div class="row between"><span>${esc(nm(o))}</span><b>${his.length ? his.map(name).join(' · ') : `<span class="muted">${T("مازال ما جاوب")}</span>`}</b></div></div>
+      <button class="btn ghost" style="margin-top:8px;padding:6px 12px;font-size:13px" data-act="lledit">${T("بدل ديالي")}</button>`}</div>`;
 }
 const touchDoneToday = () => !!get(`ln:${ME()}:${todayISO()}`);
 function sendLove(text) {
@@ -422,6 +485,7 @@ function loveScr() {
     ${full ? `<button class="btn full" style="margin-top:10px" data-act="claim">🎉 ${T("عمرتي البار! اختار المكافأة ديالك")}</button>` : ''}
     ${mineOpen.map(x => `<div class="pill gold" style="margin-top:8px;display:inline-block">🎁 ${T("كتسنى من {0}: {1}", esc(nm(o)), esc(T(x.data.choice)))}</div>`).join('')}
     ${owe.map(x => `<div class="ask pending" style="margin-top:10px"><b>🎁 ${T(g(o, "{0} عمر البار وبغا: {1}", "{0} عمرات البار وبغات: {1}"), esc(nm(o)), esc(T(x.data.choice)))}</b><button class="btn" style="margin-top:8px;padding:7px 14px;font-size:13px" data-given="${x.id}">${T("عطيتها ليه ✓")}</button></div>`).join('')}</div>
+  ${llCard()}
   ${tt ? `<div class="card touch"><div class="muted" style="font-size:12.5px">${T("لمسة اليوم ل{0}", esc(nm(o)))}</div><b>${tt[0] === 'say' ? '💐 “' + esc(T(tt[1])) + '”' : '💡 ' + esc(T(tt[1]))}</b>
     <div class="row" style="gap:8px;margin-top:10px">${tt[0] === 'say' ? `<button class="btn" style="padding:7px 14px;font-size:13px" data-say="${esc(T(tt[1]))}">${T("شوف وصيفط ❤")}</button>` : `<button class="btn" style="padding:7px 14px;font-size:13px" data-dodid="${esc(tt[1])}">${T("درتها ✓")}</button>`}<button class="btn ghost" style="padding:7px 12px;font-size:13px" data-act="touchnext">↻ ${T("فكرة أخرى")}</button></div></div>` : ''}
   <div class="card"><h3>💐 ${T("كلام تقولو ل{0}", esc(nm(o)))}</h3><div class="chips" style="margin-top:8px">${L.filter(x => x[0] === 'say').map(x => `<button class="chip" data-say="${esc(T(x[1]))}">${esc(T(x[1]))}</button>`).join('')}<button class="chip" data-say="">✍️ ${T("كلام ديالك")}</button></div></div>
@@ -678,6 +742,7 @@ function us() {
   const goals = all('goal');
   const lists = [...new Set([...LISTS, ...all('li').map(x => x.data.list)])];
   const sec = {
+    ramadan: { ic: '🌙', t: T("رمضان"), sub: ramOn() ? T("الختمة {0}/30", Array.from({ length: 30 }, (_, i) => get(`juz:${ramKey()}:${i + 1}`)).filter(Boolean).length) : T("كيتشعل بوحدو فرمضان"), html: () => ramadanScr() },
     sunday: { ic: '🗣️', t: sessName(), sub: relDay(daysToWd(wdOf(settings(), 'sessDay', 0))) + ' · ' + T("{0} مواضيع", all('topic').filter(x => x.data.sess >= sessDate()).length), html: () => sundayScr() },
     jar: { ic: '🫙', t: T("جرة الشكر"), sub: o ? T("{0} ورقات جداد", jarFor(v).filter(x => !x.data.drawn).length) : '', html: () => jarScr() },
     money: { ic: '💰', t: T("فلوسنا"), sub: !o ? T("الديون والأهداف") : bal === 0 ? T("ما كاين حتى دين") : `${balTxt} ${Math.abs(bal)} ${T("درهم")}`,
@@ -957,6 +1022,11 @@ document.addEventListener('click', async e => {
   else if (d.ciown) { const x = get(d.ciown); sheet(`<h2>💬 ${esc(T(x.data.q))}</h2><label>${T("الجواب")}<input name="a" required></label>`, f => { put('ci', { ans: f.a.trim(), ansAt: Date.now() }, { id: x.id }); notifyPartner(() => `💬 ${nm(v)}: ${f.a.trim()} (${T(x.data.q)})`); }, T("صيفط")); return; }
   else if (d.tog) { put('tog', { t: d.tog, at: Date.now(), ok: false }); notifyPartner(() => `🤝 ${T("{0} سجل: {1}. أكد باش تزيدو +1 ❤", nm(v), T(d.tog))}`); toast(T("وصل إشعار ل{0}", nm(o))); }
   else if (d.togok) { const x = get(d.togok); put('tog', { ok: true, okAt: Date.now() }, { id: d.togok }); notifyPartner(() => `🤝 ${T(g(v, "{0} أكد: {1} (+1 لكل واحد)", "{0} أكدات: {1} (+1 لكل واحد)"), nm(v), T(x.data.t))}`); }
+  else if (d.llpick) { const cur = S.llPick || [...llOf(v)]; const i = cur.indexOf(d.llpick); if (i >= 0) cur.splice(i, 1); else { cur.push(d.llpick); if (cur.length > 2) cur.shift(); } S.llPick = cur; }
+  else if (d.act === 'llsave') { const ll = S.llPick || llOf(v); if (!ll.length) return; setProfile({ ll }); S.llPick = null; S.llEdit = false; notifyPartner(() => `💘 ${T(g(v, "{0} قال شنو كيخليه يحس بالحب أكثر", "{0} قالت شنو كيخليها تحس بالحب أكثر"), nm(v))}`); }
+  else if (d.act === 'lledit') { S.llEdit = true; S.llPick = [...llOf(v)]; }
+  else if (d.act === 'showrep') { S.showRep = true; }
+  else if (d.juz) { const id = `juz:${ramKey()}:${d.juz}`, x = get(id); if (x) { if (x.owner === v) del(id); else return; } else { put('juz', { n: +d.juz }, { id }); notifyPartner(() => `📖 ${T(g(v, "{0} قرا الجزء {1} ❤", "{0} قرات الجزء {1} ❤"), nm(v), d.juz)}`); } }
   else if (d.act === 'claim') { const bg = sheet(`<h2>🎉 ${T("شنو بغيتي من عند {0}؟", esc(nm(o)))}</h2><div class="chips">${REWARDS.map(t => `<button type="button" class="chip" data-fill="${esc(T(t))}">${T(t)}</button>`).join('')}</div><label>${T("المكافأة")}<input id="f-rw" name="t" required></label>`,
       f => { put('reward', { choice: f.t.trim(), at: Date.now(), given: false }); notifyPartner(() => `🎉 ${T(g(v, "{0} عمر البار ديال الحب وبغا: {1}", "{0} عمرات البار ديال الحب وبغات: {1}"), nm(v), f.t.trim())}`); toast(T("وصل إشعار ل{0}", nm(o))); }, T("اختار"));
     bg.addEventListener('click', e => { const c = e.target.closest('[data-fill]'); if (c) bg.querySelector('#f-rw').value = c.dataset.fill; }); return; }
@@ -1025,7 +1095,8 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('change', e => {
   const t = e.target, v = ME();
-  if (t.id === 's-goal') { put('settings', { goal: +t.value }, { id: 'settings' }); render(); }
+  if (t.id === 's-ram') { put('settings', { ramadan: t.value }, { id: 'settings' }); render(); }
+  else if (t.id === 's-goal') { put('settings', { goal: +t.value }, { id: 'settings' }); render(); }
   else if (t.id === 's-sess' || t.id === 's-out') { put('settings', { [t.id === 's-sess' ? 'sessDay' : 'outDay']: +t.value }, { id: 'settings' }); render(); }
   else if (t.id === 's-start' || t.id === 's-khetba' || t.id === 's-wedding' || t.id === 's-fmt') put('settings', { [t.id.slice(2)]: t.value }, { id: 'settings' });
   else if (t.id === 's-startY') { const y = +t.value; if (y >= 1950 && y <= today().getFullYear()) put('settings', { start: String(y) }, { id: 'settings' }); }
