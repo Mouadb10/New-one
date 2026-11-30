@@ -215,7 +215,8 @@ const IMG = window.HNA_IMG || { him: 'img/him.webp', her: 'img/her.webp', himFac
 const face = id => fem(id) ? IMG.herFace : IMG.himFace;
 const body = id => fem(id) ? IMG.her : IMG.him;
 const plT = (n, one, few) => (LANG === 'en' ? n !== 1 : n > 1 && n < 11) ? T(few, n) : T(one, n);
-const yrsT = n => n === 2 ? T("عامين") : plT(n, "{0} عام", "{0} سنين"), mosT = n => n === 2 ? T("شهرين") : plT(n, "{0} شهر", "{0} شهور"), dysT = n => n === 2 ? T("يومين") : plT(n, "{0} يوم", "{0} يام");
+const ONE = { y: ['عام', 'سنة', '1 year'], m: ['شهر', 'شهر', '1 month'], d: ['نهار', 'يوم', '1 day'] }, one = k => ONE[k][LANG === 'ar' ? 1 : LANG === 'en' ? 2 : 0];
+const yrsT = n => n === 1 ? one('y') : n === 2 ? T("عامين") : plT(n, "{0} عام", "{0} سنين"), mosT = n => n === 1 ? one('m') : n === 2 ? T("شهرين") : plT(n, "{0} شهر", "{0} شهور"), dysT = n => n === 1 ? one('d') : n === 2 ? T("يومين") : plT(n, "{0} يوم", "{0} يام");
 // how long since a date, as years / months / days depending on the chosen format
 function durText(date, fmt) {
   const s = since(date), f = s.yo ? 'y' : (fmt || 'ym'), p = [];
@@ -270,6 +271,8 @@ function home() {
     const guessN = QUIZ.filter(q => get(`about:${q.id}:${o}`) && !get(`guess:${q.id}:${v}`)).length;
     if (aboutN || guessN) parts.push(`<button class="card playbtn" data-goplay="1"><span class="pi">🎯</span><span class="pt"><b>${T("نلعبو")}</b><span class="muted">${guessN ? T(g(o, "{0} جاوب على {1} أسئلة، خمن!", "{0} جاوبات على {1} أسئلة، خمن!"), esc(nm(o)), guessN) : T("عندك سؤال جديد على راسك")}</span></span>${guessN + aboutN ? `<span class="pn num">${guessN + aboutN}</span>` : ''}<span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`);
   }
+  const wm = weekMemory();
+  if (wm) parts.push(`<button class="card playbtn" data-memo="${wm.id}"><span class="pi">📸</span><span class="pt"><b>${T("ذكرى هاد السيمانة")}</b><span class="muted">${esc(wm.data.t)}${wm.data.date ? ' · ' + T("قبل {0}", durText(wm.data.date, 'ym')) : ''}</span></span><span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`);
   if (!counters(st).length) parts.push(`<div class="card glow row between"><span>${T("زيد التاريخ اللي تلاقيتو فيه باش يبان شحال وانتوما مع بعض")}</span><button class="btn" data-act="dates">${T("زيد")}</button></div>`);
   const occ = [];
   if (st.wedding) occ.push([T("ذكرى الزواج"), nextYearly(st.wedding), fmtDate(st.wedding)]);
@@ -359,6 +362,12 @@ function gifts() {
   return `${giftHead()}<div class="seg"><button class="${tab === 'wish' ? 'on' : ''}" data-gtab="wish">${T("اللي بغيت أنا")}</button><button class="${tab === 'secret' ? 'on' : ''}" data-gtab="secret">🔒 ${T("هدايا ل{0}", esc(nm(o)))}</button></div>${body}`;
 }
 const COLORS = ['#C8102E', '#8E1B3A', '#B57A12', '#2F6F8F'];
+// one memory per week, the same on both phones (and in the Friday push from cron)
+function weekMemory() {
+  const m = all('mem').sort((a, b) => a.id < b.id ? -1 : 1); if (!m.length) return null;
+  const t = today(), wk = Math.floor((Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 864e5 + 3) / 7);
+  return m[wk % m.length];
+}
 function memories() {
   const m = all('mem').sort((a, b) => String(b.data.date).localeCompare(String(a.data.date)));
   setTimeout(loadPhotos, 0);
