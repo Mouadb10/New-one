@@ -512,3 +512,14 @@ input,select,textarea{font-size:16px}
 :root[data-theme="dark"] .h2-tag{background:rgba(0,0,0,.2)}
 :root[data-theme="dark"] .h2-msg{background:#2a1018;color:#ffd0dc}
 :root[data-theme="dark"] .pet-img{filter:brightness(.92)}
+
+/* pets side by side; an opened one takes the full row */
+.pet-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pet-grid .card.pet{margin:0;padding:14px 10px}
+.pet-grid .card.pet.open{grid-column:1/-1;padding:16px}
+.pet-grid .card.pet:not(.open) .pet-head{flex-direction:column;align-items:center;text-align:center;gap:6px}
+.pet-grid .card.pet:not(.open) .pet-head>div{width:100%}
+.pet-grid .card.pet:not(.open) .pet-img{width:76px;height:76px;border-radius:20px}
+.pet-grid .card.pet:not(.open) .pet-stats{justify-content:center}
+.pet-grid .card.pet:not(.open) .pet-need{font-size:14px}
+.pet-grid .card.pet:only-child{grid-column:1/-1}

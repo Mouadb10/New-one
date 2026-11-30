@@ -489,7 +489,7 @@ function petsScr() {
   const wk = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - i); return isoDay(d); });
   const count = u => all('pcare').filter(x => x.data.by === u && wk.includes(x.data.day)).length;
   const quick = [['Mishmish', 'cat', st.wedding || '', '2025-06'], ['Snowy', 'cat', '2026-10-23', '2026-11']].filter(q => !ps.some(p => String(p.data.name).toLowerCase() === q[0].toLowerCase()));
-  return `${ps.map(p => { const bd = petBdayIn(p), img = petImg(p), pend = petPending(p);
+  return `<div class="pet-grid">${ps.map(p => { const bd = petBdayIn(p), img = petImg(p), pend = petPending(p);
     const open = S.petOpen === p.id;
     return `<div class="card pet ${open ? 'open' : ''}">
       <button type="button" class="row pet-head" data-petopen="${p.id}">${img ? `<img class="pet-img" src="${esc(img)}" alt="">` : `<span class="pet-emo">${petEmo(p)}</span>`}
@@ -500,7 +500,7 @@ function petsScr() {
       ${open ? `<div class="pc-grid">${petTasks(p).map(([k, ic, l]) => { const d = get(pcId(p.id, k)); return `<button class="pc ${d ? 'on' : ''}" data-pc="${p.id}|${k}"><span class="pc-ic">${ic}</span><span class="pc-l">${T(l)}</span>${d ? `<span class="pc-by">${esc(nm(d.data.by))} · ${new Date(d.data.at).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}</span>` : `<span class="pc-by">${T("مازال")}</span>`}</button>`; }).join('')}</div>
       ${pend.length ? '' : `<div class="muted" style="text-align:center;margin-top:8px">✨ ${T("{0} مهني اليوم", esc(p.data.name))}</div>`}
       <button class="btn ghost full" style="margin-top:10px" data-petedit="${p.id}">✎ ${T("بدل المعلومات")}</button>` : ''}
-    </div>`; }).join('')}
+    </div>`; }).join('')}</div>
     ${quick.length ? `<div class="card"><h3>🐾 ${T("زيد الحيوانات ديالكم")}</h3><div class="chips" style="margin-top:8px">${quick.map(q => `<button class="chip" data-petquick="${esc(q.join('|'))}">${q[1] === 'cat' ? '🐱' : '🐾'} ${esc(q[0])}</button>`).join('')}</div></div>` : ''}
     <button class="btn ghost full" data-act="addpet">${T("+ زيد حيوان")}</button>
     ${ps.length && o ? `<div class="card"><h3>📊 ${T("شكون تهلا فيهم هاد السيمانة")}</h3><div class="row between" style="margin-top:8px"><span>${esc(nm(v))}</span><b class="num">${count(v)}</b></div><div class="row between"><span>${esc(nm(o))}</span><b class="num">${count(o)}</b></div></div>` : ''}`;
