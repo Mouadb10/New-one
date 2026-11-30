@@ -192,7 +192,7 @@ function seedDemo() {
 if (!CLOUD && !DB.members.length) seedDemo();
 
 // ---------- toast & sheets ----------
-function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2200); }
+function toast(t, ms = 2200) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), ms); }
 let sheetOpen = false;
 function sheet(html, onSave, btn = T("زيد")) {
   const L = $('layer'); sheetOpen = true;
@@ -793,7 +793,7 @@ function settingsScr() {
   <div class="card"><h3>${T("أنا")}</h3>
     <div class="setrow"><span>${T("السمية")}</span><input id="s-name" value="${esc(me.name || '')}"></div>
     <div class="setrow"><span>${T("نتا/نتي")}</span><select id="s-gender"><option value="m" ${me.gender === 'm' ? 'selected' : ''}>${T("راجل")}</option><option value="f" ${me.gender === 'f' ? 'selected' : ''}>${T("مرا")}</option></select></div></div>
-  <div class="card"><div class="row between"><h3>${T("الإشعارات")}</h3><button class="btn ${S.pushOn ? 'ghost' : ''}" data-act="push" style="padding:6px 12px;font-size:13px">${S.pushOn ? T("خدامين ✓") : T("شعل")}</button></div>
+  <div class="card"><div class="row between"><h3>${T("الإشعارات")}</h3><button class="btn ${S.pushOn ? 'ghost' : ''}" data-act="push" style="padding:6px 12px;font-size:13px">${S.pushOn ? T("خدامين ✓") : T("شعل")}</button></div>${CLOUD && PARTNER() ? `<button class="btn ghost full" style="margin-top:10px" data-act="testpush">🔔 ${T("جرّب: صيفط إشعار لـ{0}", nm(PARTNER()))}</button>` : ''}
     <p class="muted" style="margin:6px 0 0">${!CLOUD ? T("فالنسخة التجريبية الإشعارات كتبان غير فالتطبيق.") : !pushOk ? T("هاد المتصفح ما كيدعمش الإشعارات.") : !standalone && /iPhone|iPad/.test(navigator.userAgent) ? T("فالآيفون: زيد التطبيق للشاشة الرئيسية الأول (Partager ← Sur l'écran d'accueil)، ومن تما شعل الإشعارات.") : T("باش توصلك الإشارات والتذكيرات حتى إلا كان التطبيق مسدود.")}</p></div>
   <div class="card"><div class="row between"><h3>${T("قفل التطبيق")}</h3><button class="tog ${DB.meta.pin ? 'on' : ''}" data-act="lock" aria-label="${T("قفل")}"><i></i></button></div>
     <p class="muted" style="margin:4px 0 0">${T("كود ديال 4 أرقام كيتسول ملي يتحل التطبيق فهاد التيليفون.")}</p></div>
@@ -1083,6 +1083,7 @@ document.addEventListener('click', async e => {
   else if (d.adh) { const ad = Object.assign({}, profile(v).adhkar); ad[d.adh] = !ad[d.adh]; setProfile({ adhkar: ad }); if (ad[d.adh]) toast(CLOUD ? T("غادي يوصلك التذكير فالوقت") : T("فالنسخة الحقيقية كيوصلك إشعار فالوقت")); }
   else if (d.act === 'lock') { if (DB.meta.pin) { DB.meta.pin = null; save(); toast(T("القفل طافي")); } else { lockScreen('set'); return; } }
   else if (d.act === 'push') { await enablePush(); }
+  else if (d.act === 'testpush') { await testPush(); return; }
   else if (d.act === 'reset') { seedDemo(); S.demoMe = 'A'; }
   else if (d.act === 'signin') { if (!sb) return; const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }); if (error) { S.err = error.message; } }
   else if (d.act === 'signout') { await sb.auth.signOut().catch(() => {}); DB = blank(); save(); S.user = null; S.gate = true; }
@@ -1200,6 +1201,19 @@ async function pair(kind) {
 const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 async function checkPush() {
   try { const reg = await navigator.serviceWorker.ready; const s = await reg.pushManager.getSubscription(); S.pushOn = !!s && Notification.permission === 'granted'; } catch (e) { S.pushOn = false; }
+}
+async function testPush() {
+  toast('…');
+  try {
+    const { data, error } = await sb.functions.invoke('notify', { body: { text: '🔔 ' + T("تجربة: {0} كيسلم عليك ❤", nm(ME())) } });
+    if (error) {
+      let msg = error.message || String(error);
+      try { if (error.context && error.context.text) msg += ' · ' + (await error.context.text()).slice(0, 160); } catch (e) { /* ignore */ }
+      toast(T("الإشعار ما خرجش: ") + msg, 9000); return;
+    }
+    const n = (data && data.sent) || 0;
+    toast(n ? T("تصيفط ✓ ({0})", n) : T("{0} مازال ما شعل الإشعارات فالتيليفون", nm(PARTNER())), 7000);
+  } catch (e) { toast(T("الإشعار ما خرجش: ") + (e.message || e), 9000); }
 }
 async function enablePush() {
   if (!CLOUD) { toast(T("خدامة غير فالنسخة الحقيقية")); return; }
