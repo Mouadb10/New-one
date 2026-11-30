@@ -475,3 +475,10 @@ input,select,textarea{font-size:16px}
 .card.pet:not(.open) .pet-stats .ps{padding:4px 9px}
 .pet-head{gap:12px;width:100%;background:none;border:0;padding:0;text-align:start;font:inherit;color:inherit;cursor:pointer}
 .tpill{padding:7px 8px;padding-inline-end:16px}
+/* small pet stats chips */
+.pet-stats{gap:5px;margin-top:4px}
+.pet-stats .ps,.card.pet:not(.open) .pet-stats .ps{flex:0 0 auto;min-width:0;flex-direction:row;align-items:center;gap:4px;padding:3px 9px;border-radius:99px}
+.pet-stats .ps span{font-size:0}
+.pet-stats .ps span::first-letter{font-size:12px}
+.pet-stats .ps b{font-size:12.5px;font-weight:600}
+.pet-stats .ps{max-width:100%;overflow:hidden;white-space:nowrap}.pet-need{font-size:15px;gap:3px}.pet-head>div{overflow:hidden}
