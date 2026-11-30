@@ -207,7 +207,8 @@ const ICONS = {
   rem: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8S10 3 7.5 4.5 9 8 12 8zM12 8s2-5 4.5-3.5S15 8 12 8z"/>',
   mem: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>',
-  us: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 8 1 8 5"/>'
+  play: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+  us: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>'
 };
 const GLOGO = '<svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 const IMG = window.HNA_IMG || { him: 'img/him.webp', her: 'img/her.webp', himFace: 'img/him-face.webp', herFace: 'img/her-face.webp', us: 'img/us.webp' };
@@ -250,7 +251,7 @@ function sent(title, sub) {
   L.querySelector('button').onclick = done; L.onclick = e => { if (e.target === L) done(); };
   setTimeout(done, 3500);
 }
-const TABS = [['home', 'الرئيسية'], ['rem', 'التذكيرات'], ['gift', 'الهدايا'], ['mem', 'الذكريات'], ['us', 'حْنا']];
+const TABS = [['home', 'الرئيسية'], ['rem', 'التذكيرات'], ['play', 'نلعبو'], ['mem', 'الذكريات'], ['us', 'المزيد']];
 
 // ---------- screens ----------
 function home() {
@@ -337,9 +338,10 @@ function remindersScr() {
   <h2 style="margin-top:6px">${T("المناسبات ديال العام")}</h2>
   <div class="card list" style="gap:10px">${yearly.length ? yearly.map(([tt, n]) => `<div class="row between"><span>${esc(tt)}</span><span class="pill">${relDay(n)}</span></div>`).join('') : T("<p class=\"muted\" style=\"margin:0\">زيد التواريخ من حْنا ← الإعدادات.</p>")}</div>`;
 }
+const giftHead = () => `<div class="row" style="gap:8px"><button class="iconb" data-tab="us" aria-label="${T("رجوع")}">${LANG === 'en' ? '←' : '→'}</button><h2>🎁 ${T("الهدايا")}</h2></div>`;
 function gifts() {
   const v = ME(), o = PARTNER(), tab = S.giftTab;
-  if (!o) return `<h2>${T("الهدايا")}</h2>${pairWaiting()}`;
+  if (!o) return `${giftHead()}${pairWaiting()}`;
   let body;
   if (tab === 'wish') {
     const mine = all('wish').filter(w => w.owner === v);
@@ -354,7 +356,7 @@ function gifts() {
       <button class="btn ${x.got ? 'ghost' : ''}" style="padding:6px 10px;font-size:13px" data-got="${x.wish ? 'w' : 's'}|${x.id}">${x.got ? T("تشرات ✓") : T("شريتها")}</button>${x.wish ? '' : `<button class="del" data-del="${x.id}" aria-label="${T("مسح")}">✕</button>`}</div>`).join('') || T("<p class=\"muted\">مازال ما كاين حتى فكرة.</p>")}</div>
     <div class="card"><h3>${T("أفكار سريعة")}</h3><div class="ideas" style="margin-top:6px"><div><b>•</b>${T("كارت مكتوبة بيدك مع حاجة صغيرة")}</div><div><b>•</b>${T(g(o, "نهار كامل فيه غير الحوايج اللي كيبغي", "نهار كامل فيه غير الحوايج اللي كتبغي"))}</div><div><b>•</b>${T("ألبوم ديال التصاور ديالكم مطبوع")}</div></div></div>`;
   }
-  return `<h2>${T("الهدايا")}</h2><div class="seg"><button class="${tab === 'wish' ? 'on' : ''}" data-gtab="wish">${T("اللي بغيت أنا")}</button><button class="${tab === 'secret' ? 'on' : ''}" data-gtab="secret">🔒 ${T("هدايا ل{0}", esc(nm(o)))}</button></div>${body}`;
+  return `${giftHead()}<div class="seg"><button class="${tab === 'wish' ? 'on' : ''}" data-gtab="wish">${T("اللي بغيت أنا")}</button><button class="${tab === 'secret' ? 'on' : ''}" data-gtab="secret">🔒 ${T("هدايا ل{0}", esc(nm(o)))}</button></div>${body}`;
 }
 const COLORS = ['#C8102E', '#8E1B3A', '#B57A12', '#2F6F8F'];
 function memories() {
@@ -431,7 +433,7 @@ function us() {
         ${lists.map(k => { const arr = all('li').filter(x => x.data.list === k); return `<div class="card"><div class="row between"><h3>${esc(T(k))}</h3><span class="muted num">${arr.filter(x => x.data.d).length}/${arr.length}</span></div><div class="list" style="margin-top:8px;gap:6px">
           ${arr.map(x => `<div class="row ${x.data.d ? 'muted' : ''}"><button class="check ${x.data.d ? 'on' : ''}" data-li="${x.id}">${x.data.d ? '✓' : ''}</button><span style="flex:1;${x.data.d ? 'text-decoration:line-through' : ''}">${esc(x.data.t)}</span><button class="del" data-del="${x.id}">✕</button></div>`).join('')}</div></div>`; }).join('')}
         <p class="muted">${T("بالبوطونة + كتزيد حاجة لشي ليستة، ولا ليستة جديدة.")}</p>` },
-    play: { ic: '🎯', t: T("نلعبو"), sub: T("شكون كيعرف الآخر كثر؟"), html: () => quizCard() },
+    gift: { ic: '🎁', t: T("الهدايا"), sub: T("الليستة السرية ديال الهدايا"), tab: 'gift' },
     deen: { ic: '🤲', t: T("الأذكار"), sub: T("{0} تذكيرات خدامين", Object.values(pv.adhkar || {}).filter(Boolean).length),
       html: () => `<div class="card"><div class="row between"><h3>${T("الأذكار مع بعضياتنا")}</h3><span class="pill ok">${T("تذكير ليك")}</span></div>
         <p style="margin:8px 0;font-size:16px;line-height:1.9">﴿رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا﴾ <span class="muted">${T("الفرقان 74")}</span></p>${LANG === 'en' ? '<p class="muted" style="margin:0 0 8px;font-size:13px">“Our Lord, grant us from among our spouses and offspring comfort to our eyes, and make us leaders of the righteous.”</p>' : ''}
@@ -442,7 +444,7 @@ function us() {
   };
   const cur = sec[S.usSec];
   if (cur) return `<div class="row" style="gap:8px"><button class="iconb" data-sec="" aria-label="${T("رجوع")}">${LANG === 'en' ? '←' : '→'}</button><h2>${cur.ic} ${cur.t}</h2></div>${cur.html()}`;
-  return `<h2>${T("حْنا بجوج")}</h2><div class="hub">${Object.entries(sec).map(([k, x]) => `<button class="tile" data-sec="${k}"><span class="ic">${x.ic}</span><b>${x.t}</b><span class="muted">${x.sub}</span></button>`).join('')}</div>`;
+  return `<h2>${T("المزيد")}</h2><div class="hub">${Object.entries(sec).map(([k, x]) => `<button class="tile" ${x.tab ? `data-tab="${x.tab}"` : `data-sec="${k}"`}><span class="ic">${x.ic}</span><b>${x.t}</b><span class="muted">${x.sub}</span></button>`).join('')}</div>`;
 }
 const langSeg = () => `<div class="seg lang">${LANGS.map(([k, l]) => `<button type="button" class="${LANG === k ? 'on' : ''}" data-lang="${k}">${l}</button>`).join('')}</div>`;
 function settingsScr() {
@@ -516,15 +518,15 @@ function render() {
   if (CLOUD && S.gate) { app.innerHTML = gateScreen(); tabs.parentElement.hidden = true; fab.hidden = true; return; }
   tabs.parentElement.hidden = false;
   if (CLOUD && ME() && DB.meta.couple && profile(ME()).lang !== LANG) setProfile({ lang: LANG });   // so the partner's notifications reach me in my language
-  const scr = { home, rem: remindersScr, gift: gifts, mem: memories, us }[S.tab]();
+  const scr = { home, rem: remindersScr, play: () => `<h2>🎯 ${T("نلعبو")}</h2><p class="muted" style="margin-top:-4px">${T("شكون كيعرف الآخر كثر؟")}</p>${quizCard()}`, gift: gifts, mem: memories, us }[S.tab]();
   const sw = !CLOUD ? `<div class="who" role="group" aria-label="${T("شوف التطبيق من تيليفون")}">${DB.members.map(m => `<button class="${S.demoMe === m.user_id ? 'on' + (m.gender === 'f' ? ' h' : '') : ''}" data-demo="${m.user_id}">${esc(m.name)}</button>`).join('')}</div>` : `<span class="sync ${S.sync}"><i></i>${S.sync === 'busy' ? T("كنزامن") : S.sync === 'err' ? T("ما تزامنش") : S.sync === 'off' ? T("بلا انترنت") : ''}</span>`;
   const v = ME(), o = PARTNER();
   const avs = `<div class="avs">${[v, o].filter(Boolean).map(id => `<img src="${face(id)}" alt="${esc(nm(id))}">`).join('')}</div>`;
   const bn = bellInfo(), badge = bn.fresh.length ? `<span class="badge num">${bn.fresh.length > 9 ? '9+' : bn.fresh.length}</span>` : (bn.week.length ? '<span class="badge dot"></span>' : '');
   app.innerHTML = `<div class="top">${avs}<div class="row" style="gap:8px"><button class="tpill" data-act="together"><span class="fl">${togetherIcon(settings())}</span><span class="tt">${esc(togetherText(settings()))}</span></button><button class="bell" data-act="bell" aria-label="${T("الإشعارات")}"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>${badge}</button></div></div>
     ${!CLOUD ? `<div class="sample"><span>${T("نسخة تجريبية: شوف من تيليفون")}</span>${sw}</div>` : (S.sync === 'err' || S.sync === 'off' ? `<div class="sample">${sw}</div>` : '')}${scr}`;
-  tabs.innerHTML = TABS.map(([k, l]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}" aria-label="${T(l)}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span>${T(l)}</span></button>`).join('');
-  fab.hidden = S.tab === 'home' || (S.tab === 'us' && !['plan', 'money'].includes(S.usSec)) || (S.tab === 'gift' && !PARTNER());
+  tabs.innerHTML = TABS.map(([k, l]) => `<button class="${S.tab === k || (S.tab === 'gift' && k === 'us') ? 'on' : ''}" data-tab="${k}" aria-label="${T(l)}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span>${T(l)}</span></button>`).join('');
+  fab.hidden = S.tab === 'home' || S.tab === 'play' || (S.tab === 'us' && !['plan', 'money'].includes(S.usSec)) || (S.tab === 'gift' && !PARTNER());
 }
 function gateScreen() {
   if (!S.user) return `<div class="gate">${langSeg()}<img class="hero-img" src="${IMG.us}" alt=""><span class="brand">Your Love</span><p class="muted">${T("التطبيق الخاص بيكم بجوج: الأيام، التذكيرات، الهدايا، الذكريات...")}</p>
@@ -684,7 +686,7 @@ document.addEventListener('click', async e => {
   else if (d.goaladd) { const gl = get(d.goaladd); sheet(`<h2>${T("زيد ل\"{0}\"", esc(gl.data.t))}</h2><label>${T("شحال (درهم)")}<input id="f-ga" name="a" type="number" inputmode="numeric" required></label>`, f => { put('goal', { have: Math.max(0, gl.data.have + +f.a) }, { id: gl.id }); if (o) notifyPartner(() => '🎯 ' + T("{0} زاد {1} درهم ل\"{2}\"", nm(v), f.a, gl.data.t)); }); return; }
   else if (d.act === 'idea') { let n; do { n = IDEAS[Math.floor(Math.random() * IDEAS.length)]; } while (n === S.idea); S.idea = n; }
   else if (d.pick !== undefined) { S.pick = +d.pick; }
-  else if (d.goplay) { S.pick = null; S.tab = 'us'; S.usSec = 'play'; scrollTo(0, 0); }
+  else if (d.goplay) { S.pick = null; S.tab = 'play'; scrollTo(0, 0); }
   else if (d.qsubmit) { const [kind, qid] = d.qsubmit.split('|'), a = S.pick; if (a === null || a === undefined) return; S.pick = null;
     if (kind === 'about') {
       const q = QUIZ.find(x => x.id === qid); let data = { qid, a, day: todayISO() };
@@ -845,7 +847,7 @@ if (sb) {
   if (DB.meta.couple && DB.members.length) S.gate = false;   // open instantly with saved data, then refresh
 }
 const startTab = (location.hash || '').slice(1);
-if (['home', 'rem', 'gift', 'mem', 'us'].includes(startTab)) S.tab = startTab;
+if (['home', 'rem', 'play', 'gift', 'mem', 'us'].includes(startTab)) S.tab = startTab;
 render();
 if (DB.meta.pin) lockScreen('check');
 })();
