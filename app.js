@@ -289,6 +289,10 @@ function home() {
     const did = partnerDidToday();
     if (!thankedToday()) parts.splice(fresh.length ? 3 : 2, 0, `<button class="card thx-nudge" data-act="addthank"><span class="pi">🙏</span><span class="pt"><b>${did.length ? T(g(o, "{0} دار اليوم: {1}", "{0} دارت اليوم: {1}"), esc(nm(o)), esc(T(did[0]))) : T(g(o, "ما شكرتيهش اليوم", "ما شكرتيهاش اليوم"))}</b><span class="muted">${did.length ? T(g(o, "شكرو دابا ❤", "شكرها دابا ❤")) : T(g(o, "قول ليه شي كلمة زوينة", "قول ليها شي كلمة زوينة"))}</span></span><span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`);
   }
+  const tt = o && !touchDoneToday() && todayTouch();
+  if (tt) parts.splice(Math.min(parts.length, 3), 0, `<div class="card touch"><div class="row" style="gap:10px;align-items:flex-start"><span class="pi">${tt[0] === 'say' ? '💐' : '💡'}</span><div style="flex:1;min-width:0"><div class="muted" style="font-size:12.5px">${T("لمسة اليوم ل{0}", esc(nm(o)))}</div>
+    <b>${tt[0] === 'say' ? T(fem(ME()) ? g(o, "قولي ليه:", "قولي ليها:") : g(o, "قول ليه:", "قول ليها:")) + ' ' : ''}${tt[0] === 'say' ? '“' + esc(T(tt[1])) + '”' : esc(T(tt[1]))}</b></div></div>
+    <div class="row" style="gap:8px;margin-top:10px">${tt[0] === 'say' ? `<button class="btn" style="padding:7px 14px;font-size:13px" data-act="touchsend">${T("شوف وصيفط ❤")}</button>` : `<button class="btn" style="padding:7px 14px;font-size:13px" data-act="touchdid">${T("درتها ✓")}</button>`}<button class="btn ghost" style="padding:7px 12px;font-size:13px" data-act="touchnext">↻ ${T("فكرة أخرى")}</button></div></div>`);
   const mt = o ? myTasks() : [];
   if (mt.length) parts.push(`<button class="card playbtn" data-go2="rem:tasks"><span class="pi">✅</span><span class="pt"><b>${T("عندك {0} مهام", mt.length)}</b><span class="muted">${esc(mt.slice(0, 2).map(x => x.data.t).join('، '))}</span></span><span class="pn num">${mt.length}</span><span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`);
   const wm = weekMemory();
@@ -362,6 +366,25 @@ function sundayScr() {
 // ---------- jar of thanks: write small thank-yous, the partner draws them one by one ----------
 const THANK_IDEAS = ['شكرا على القهوة ديال الصباح', 'شكرا حيت سمعتيني', 'شكرا على الصبر ديالك', 'شكرا على العشا', 'شكرا حيت ضحكتيني', 'شكرا حيت كتعاوني'];
 const jarFor = u => all('thank').filter(x => x.data.to === u);
+// ---------- daily love touch: an idea suited to the partner (words to send, or something to do); nothing is sent without your OK ----------
+const TOUCH = {
+  f: [['say', 'راكي زوينة بزاف اليوم 😍'], ['do', 'جيب ليها وردة ولا شوكولا فالطريق'], ['say', 'الضحكة ديالك كتنسيني كلشي'], ['do', 'عاونها فالكوزينة بلا ما تطلب'], ['say', 'محظوظ بيك بزاف'],
+    ['say', 'العينين ديالك كيحمقوني'], ['do', 'صاوب ليها أتاي ولا قهوة'], ['say', 'نتي أحسن حاجة وقعات ليا'], ['do', 'ديها لشي بلاصة كتبغيها'], ['say', 'شكرا حيت كتهلاي فيا وفالدار'], ['say', 'كنبغيك كثر من البارح']],
+  m: [['say', 'فخورة بيك بزاف ❤'], ['do', 'طيبي ليه الماكلة اللي كيبغي'], ['say', 'شكرا على التعب ديالك فالخدمة'], ['do', 'سوليه على نهارو وسمعي ليه مزيان'], ['say', 'راك راجل مزيان وأنا محظوظة بيك'],
+    ['do', 'دلكي ليه كتافو ملي يرجع عيان'], ['say', 'كنحس بالأمان معاك'], ['do', 'خليه يرتاح شوية بوحدو ملي يرجع'], ['say', 'أنا معاك فكل حاجة'], ['say', 'كنثيق فيك بزاف'], ['do', 'شجعيه على شي حاجة كيخدم عليها']]
+};
+function todayTouch() {
+  const o = PARTNER(); if (!o) return null;
+  const list = TOUCH[fem(o) ? 'f' : 'm'], t = today(), n = Math.floor(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 864e5) + (S.touchShift || 0);
+  return list[((n % list.length) + list.length) % list.length];
+}
+const touchDoneToday = () => !!get(`ln:${ME()}:${todayISO()}`);
+function sendLove(text) {
+  const v = ME(), o = PARTNER();
+  put('thank', { t: text, to: o, at: Date.now(), drawn: false, love: true });
+  notifyPartner(() => `💌 ${T(g(v, "{0} بغا يقولك شي حاجة", "{0} بغات تقولك شي حاجة"), nm(v))}`);
+  put('ln', { day: todayISO() }, { id: `ln:${v}:${todayISO()}`, private: true }); toast(T("وصل إشعار ل{0}", nm(o)));
+}
 const isToday = at => at && new Date(at).toDateString() === new Date().toDateString();
 const thankedToday = () => all('thank').some(x => x.owner === ME() && isToday(x.data.at));
 function partnerDidToday() {
@@ -873,6 +896,9 @@ document.addEventListener('click', async e => {
   else if (d.got) { const [k, id] = d.got.split('|'); if (k === 'w') { const bid = 'bought:' + id; if (get(bid)) del(bid); else put('bought', { ref: id }, { id: bid, private: true }); } else { const s = get(id); put('secret', { got: !s.data.got }, { id }); } toast(T(g(o, "مخبية، {0} ما غادي يعرف والو", "مخبية، {0} ما غادي تعرف والو"), nm(o))); }
   else if (d.rtab) { S.remTab = d.rtab; }
   else if (d.addtopic) { addTopic(d.addtopic); }
+  else if (d.act === 'touchnext') { S.touchShift = (S.touchShift || 0) + 1; }
+  else if (d.act === 'touchsend') { const tt = todayTouch(); sheet(`<h2>💐 ${T("رسالة ل{0}", esc(nm(o)))}</h2><p class="muted" style="margin:0">${T("بدل فيها كيف بغيتي. ما كتتصيفط حتى تضغط صيفط.")}</p><label>${T("الرسالة")}<textarea name="t" rows="3" required>${esc(T(tt[1]))}</textarea></label>`, f => sendLove(f.t.trim()), T("صيفط ❤")); return; }
+  else if (d.act === 'touchdid') { const tt = todayTouch(); put('deed', { t: tt[1], at: Date.now() }); put('ln', { day: todayISO() }, { id: `ln:${v}:${todayISO()}`, private: true }); notifyPartner(() => `💡 ${T("{0}: {1} ❤", nm(v), T(tt[1]))}`); toast(T("وصل إشعار ل{0}", nm(o))); }
   else if (d.taskok) { const x = get(d.taskok); if (!x) return; put('task', { ok: true }, { id: x.id }); notifyPartner(() => `❤ ${T(g(v, "{0} قبل: {1}", "{0} قبلات: {1}"), nm(v), x.data.t)}`); toast(T("وصل إشعار ل{0}", nm(o))); }
   else if (d.tasktalk) { const x = get(d.tasktalk); if (!x) return; addTopic(askText(x)); toast(T("تزادت لـ{0}", sessName())); }
   else if (d.act === 'deed') { const bg = sheet(`<h2>💪 ${T("شنو درتي؟")}</h2><label>${T("الحاجة")}<input id="f-dd" name="t" required></label><div class="chips">${DEED_IDEAS.map(t => `<button type="button" class="chip" data-fill="${esc(T(t))}">${T(t)}</button>`).join('')}</div>`,

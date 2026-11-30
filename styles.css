@@ -275,3 +275,4 @@ button{cursor:pointer}
 .thx-card{text-align:center;padding:8px 4px 4px;display:flex;flex-direction:column;align-items:center;gap:8px}
 .thx-card img{width:140px}
 .thx-text{font-size:22px;font-weight:700;line-height:1.6;color:var(--accent);padding:6px 10px}
+.touch{border:1.5px solid var(--accent-soft);background:linear-gradient(135deg,var(--card),var(--accent-soft))}.touch .pi{font-size:26px}
