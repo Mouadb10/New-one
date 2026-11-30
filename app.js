@@ -1191,7 +1191,8 @@ async function pair(kind) {
   } else {
     const code = ($('g-code').value || '').trim();
     const { error } = await sb.rpc('join_couple', { p_code: code, p_name: name, p_gender: gender });
-    if (error) { S.err = /not found/.test(error.message) ? T("الكود ما كاينش، تأكد منو") : /full/.test(error.message) ? T("هاد الكود عندو جوج ديجا") : error.message; return; }
+    if (error && /already in a couple/.test(error.message)) { await afterLogin(); return; }
+    if (error) { S.err = /not found/.test(error.message) ? T("الكود ما كاينش، تأكد منو") : /full/.test(error.message) ? T("هاد الكود عندو جوج ديجا. ممكن دخلتي بحساب Google آخر ({0})؟ خرج ودخل بالحساب اللي كنتي داخل بيه.", S.user.email || '') : error.message; return; }
   }
   await afterLogin();
   if (kind === 'join') notifyPartner(() => '🎉 ' + T(gender === 'f' ? "{0} دخلات لـ Your Love" : "{0} دخل لـ Your Love", name));
