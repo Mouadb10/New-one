@@ -469,3 +469,9 @@ button.avs{border:0;background:transparent;padding:0;cursor:pointer;display:flex
 /* no double-tap zoom, and no zoom when typing on iPhone */
 html,body,button,a,input,select,textarea,label{touch-action:manipulation}
 input,select,textarea{font-size:16px}
+
+.pet-need{display:flex;align-items:center;gap:6px;font-size:18px;flex:none}
+.pet-need i{font-style:normal;font-size:16px;color:var(--muted)}
+.card.pet:not(.open) .pet-stats .ps{padding:4px 9px}
+.pet-head{gap:12px;width:100%;background:none;border:0;padding:0;text-align:start;font:inherit;color:inherit;cursor:pointer}
+.tpill{padding:7px 8px;padding-inline-end:16px}
