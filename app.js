@@ -241,17 +241,43 @@ const counters = st => [[T("من التعارف"), st.start, '🤝'], [T("من �
 function togetherText(st) {
   const cs = counters(st);
   if (!cs.length) return T("زيد التاريخ ديالكم");
-  const c = cs[(S.ci || 0) % cs.length];
-  return durText(c[1], st.fmt) + ' ' + c[0];
+  const c = cs[cs.length - 1];
+  return durText(c[1], st.fmt === 'y' ? 'y' : 'ym');
 }
-const togetherIcon = st => { const cs = counters(st); return cs.length ? cs[(S.ci || 0) % cs.length][2] : '❤️'; };
-// rotate the header counter every few seconds
-setInterval(() => {
-  const el = document.querySelector('.tpill'); if (!el) return;
-  const st = settings(); if (counters(st).length < 2) return;
-  el.classList.add('fade');
-  setTimeout(() => { S.ci = (S.ci || 0) + 1; el.innerHTML = `<span class="fl">${togetherIcon(st)}</span><span class="tt">${esc(togetherText(st))}</span>`; el.classList.remove('fade'); }, 250);
-}, 4500);
+const togetherIcon = st => { const cs = counters(st); return cs.length ? cs[cs.length - 1][2] : '❤️'; };
+// centered pop-up card with a big emoji pattern behind it
+const EMO_RE = /\p{Extended_Pictographic}/u;
+const emoOf = t => { const m = String(t || '').match(EMO_RE); return m ? m[0] : '💌'; };
+const POP_TONE = [[/[😴🌙]/u, 'night'], [/[😤😢🥺😔💔]/u, 'soft'], [/[🍽☕🚗🏠📞]/u, 'warm'], [/[🤲🕌📖]/u, 'calm']];
+function popup(html, { emo = '💌', tone, onClose } = {}) {
+  const L = $('layer'); sheetOpen = true;
+  const t = tone || (POP_TONE.find(([r]) => r.test(emo)) || [0, 'love'])[1];
+  const bgE = Array.from({ length: 14 }, (_, i) => `<span style="top:${(i * 37) % 100}%;left:${(i * 53 + 7) % 100}%;font-size:${22 + (i * 13) % 30}px;transform:rotate(${(i * 47) % 60 - 30}deg)">${emo}</span>`).join('');
+  L.innerHTML = `<div class="pop-bg"><div class="pop pop-${t}" role="dialog"><div class="pop-emo" aria-hidden="true">${bgE}</div><div class="pop-in">${html}</div></div></div>`;
+  const bg = L.firstChild;
+  const shut = () => { if (!sheetOpen) return; close(); if (onClose) onClose(); };
+  bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-close]')) shut(); });
+  history.pushState({ sheet: 1 }, '');
+  return bg;
+}
+function msgPopup(ev, more = 0) {
+  const from = PARTNER(), emo = emoOf(ev.data.text), pre = (nm(from) || '') + ': ';
+  const txt = ev.data.text.startsWith(pre) ? ev.data.text.slice(pre.length) : ev.data.text;
+  const bg = popup(`<div class="pop-big">${emo}</div><div class="pop-from">${esc(nm(from) || '')}</div><p class="pop-txt">${esc(txt)}</p>
+    <div class="muted pop-when">${new Date(ev.data.at).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}${more ? ' · ' + T("{0} رسائل أخرى فالجرس", more) : ''}</div>
+    <div class="pop-reply">${['❤', '🫂', '😘', '🥰'].map(r => `<button type="button" data-rep="${r}">${r}</button>`).join('')}</div>
+    <button type="button" class="btn ghost full" data-close>${T("سد")}</button>`, { emo });
+  bg.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => { const r = b.dataset.rep; notifyPartner(() => `${r} ${T(g(ME(), "{0} رد عليك", "{0} ردات عليك"), nm(ME()))}`); close(); toast(T("تصيفط ✓")); });
+  DB.meta.popSeen = Math.max(DB.meta.popSeen || 0, ev.data.at); save();
+}
+// show the newest message I haven't seen as a pop-up (on open / when it arrives)
+function popNewest() {
+  if (sheetOpen || (CLOUD && S.gate) || document.querySelector('.lock')) return;
+  const fresh = inbox().filter(e => !e.deleted && e.data.at > (DB.meta.popSeen || 0));
+  if (!fresh.length) return;
+  if (!DB.meta.popSeen) { DB.meta.popSeen = fresh[0].data.at; save(); return; }   // first run: don't replay old messages
+  msgPopup(fresh[0], fresh.length - 1);
+}
 // "sent!" card shown after sending something to the partner
 function sent(title, sub) {
   const o = PARTNER(), L = document.createElement('div');
@@ -966,7 +992,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.closest('.sheet') || b.closest('.lock')) return; const d = b.dataset, v = ME(), o = PARTNER();
   if (d.tab) { S.pick = null; S.tab = d.tab; if (d.tab === 'us') S.usSec = ''; scrollTo(0, 0); }
   else if (d.sec !== undefined) { S.pick = null; S.usSec = d.sec; S.lastGuess = null; scrollTo(0, 0); }
-  else if (d.demo) { S.pick = null; S.demoMe = d.demo; S.lastGuess = null; }
+  else if (d.demo) { S.pick = null; S.demoMe = d.demo; S.lastGuess = null; setTimeout(popNewest, 400); }
   else if (d.mood || d.now) { setMood(d.mood, d.now); }
   else if (d.sig) { notifyPartner(() => `${nm(v)}: ${d.sig}`); sent(T("تصيفطات!"), d.sig + ' · ' + T("وصلات ل{0}", nm(o))); return; }
   else if (d.act === 'customsig') { sheet(`<h2>${T("إشارة ديالك")}</h2><label>${T("الكلمة اللي توصل")}<input id="f-sig" name="t" required placeholder="${T("مثلا: جيب معاك الخبز")}"></label>`, f => { put('mysig', { t: f.t }, { private: true }); notifyPartner(() => `${nm(v)}: ${f.t}`); setTimeout(() => sent(T("تصيفطات!"), T("وتزادت للإشارات ديالك")), 50); }, T("صيفط")); return; }
@@ -987,10 +1013,10 @@ document.addEventListener('click', async e => {
     return; }
   else if (d.act === 'together') {
     const st = settings(), cs = counters(st); if (!cs.length) { S.tab = 'us'; S.usSec = 'set'; render(); return; }
-    sheet(`<div style="text-align:center"><img src="${IMG.us}" alt="" style="width:150px"><h2>${T("مع بعضياتنا هادي")}</h2></div>
+    popup(`<div style="text-align:center"><img src="${IMG.us}" alt="" style="width:120px"><h2 style="margin:4px 0 10px">${T("مع بعضياتنا هادي")}</h2></div>
       ${cs.map(([l, dt, ic]) => { const s = since(dt); return `<div class="card" style="padding:12px"><div class="row between"><b>${ic} ${l}</b><span class="muted">${s.yo ? esc(dt) : fmtDate(dt, true)}</span></div>
         <div class="grid2" style="grid-template-columns:repeat(${s.yo ? 1 : 3},1fr);margin-top:8px">${(s.yo ? [[s.y, T("عام")]] : [[s.y, T("عام")], [s.m, T("شهر")], [s.d, T("يوم")]]).map(([n, u]) => `<div style="text-align:center"><b class="num" style="font-size:24px;color:var(--accent)">${n}</b><div class="muted">${u}</div></div>`).join('')}</div>
-        ${s.yo ? '' : `<div class="muted" style="text-align:center;margin-top:4px">${T("{0} نهار فالمجموع", s.total.toLocaleString(LOC()))}</div>`}</div>`; }).join('')}`, null);
+        ${s.yo ? '' : `<div class="muted" style="text-align:center;margin-top:4px">${T("{0} نهار فالمجموع", s.total.toLocaleString(LOC()))}</div>`}</div>`; }).join('')}<button type="button" class="btn ghost full" data-close>${T("سد")}</button>`, { emo: '❤️', tone: 'love' });
     return;
   }
   else if (d.lang) { LANG = d.lang; try { localStorage.setItem('hna.lang', LANG); } catch (err) { /* ignore */ } applyLang(); if (ME() && (!CLOUD || !S.gate)) setProfile({ lang: LANG }); }
@@ -1167,7 +1193,7 @@ function listen() {
       const row = p.new; if (!row || !row.id) return;
       if (applyRemote(row)) {
         save();
-        if (row.kind === 'event' && row.data.to === ME() && !row.deleted) { toast(row.data.text); }
+        if (row.kind === 'event' && row.data.to === ME() && !row.deleted) { setTimeout(popNewest, 300); }
         if (!sheetOpen) render();
       }
     })
@@ -1178,7 +1204,7 @@ async function afterLogin() {
   try {
     await loadMembers();
     if (!DB.meta.couple) { S.gate = true; render(); return; }
-    S.gate = false; render(); await sync(); listen(); checkPush();
+    S.gate = false; render(); await sync(); listen(); checkPush(); setTimeout(popNewest, 600);
   } catch (e) { S.err = T("ما قدرتش نتصل: ") + (e.message || e); S.gate = true; render(); }
 }
 async function pair(kind) {
@@ -1245,7 +1271,7 @@ if (sb) {
     render();
   });
   addEventListener('online', () => sync());
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync(); if (DB.meta.pin && !document.querySelector('.lock')) lockScreen('check'); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync(); setTimeout(popNewest, 1200); if (DB.meta.pin && !document.querySelector('.lock')) lockScreen('check'); } });
   if (DB.meta.couple && DB.members.length) S.gate = false;   // open instantly with saved data, then refresh
 }
 const startTab = (location.hash || '').slice(1);
