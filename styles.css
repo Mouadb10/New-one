@@ -280,3 +280,4 @@ button{cursor:pointer}
 .lbar.big{height:12px}
 .lprog{display:flex;gap:10px;align-items:center;margin:6px 0}.lprog img{width:36px;height:36px;border-radius:50%;object-fit:cover}
 .bigact{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px}.bigact span{font-size:30px}
+.ci-in{border:1.5px solid var(--accent)}

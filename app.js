@@ -263,7 +263,7 @@ function sent(title, sub) {
   L.querySelector('button').onclick = done; L.onclick = e => { if (e.target === L) done(); };
   setTimeout(done, 3500);
 }
-const TABS = [['home', 'الرئيسية'], ['love', 'حبنا'], ['rem', 'نديرو'], ['play', 'نلعبو'], ['us', 'المزيد']];
+const TABS = [['home', 'الرئيسية'], ['love', 'حبنا'], ['rem', 'نديرو'], ['us', 'المزيد']];
 
 // ---------- screens ----------
 function home() {
@@ -280,7 +280,7 @@ function home() {
   if (o) {
     const aboutN = QUIZ.filter(q => !get(`about:${q.id}:${v}`) && !get(`skip:${q.id}:${v}`)).length ? 1 : 0;
     const guessN = QUIZ.filter(q => get(`about:${q.id}:${o}`) && !get(`guess:${q.id}:${v}`)).length + cqFor(v).length;
-    if (aboutN || guessN) parts.push(`<button class="card playbtn" data-goplay="1"><span class="pi">🎯</span><span class="pt"><b>${T("نلعبو")}</b><span class="muted">${guessN ? T(g(o, "{0} جاوب على {1} أسئلة، خمن!", "{0} جاوبات على {1} أسئلة، خمن!"), esc(nm(o)), guessN) : T("عندك سؤال جديد على راسك")}</span></span>${guessN + aboutN ? `<span class="pn num">${guessN + aboutN}</span>` : ''}<span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`);
+    parts.push(`<button class="card playbtn" data-goplay="1"><span class="pi">🎯</span><span class="pt"><b>${T("نلعبو")}</b><span class="muted">${guessN ? T(g(o, "{0} جاوب على {1} أسئلة، خمن!", "{0} جاوبات على {1} أسئلة، خمن!"), esc(nm(o)), guessN) : aboutN ? T("عندك سؤال جديد على راسك") : T("سول {0} شي سؤال", esc(nm(o)))}</span></span>${guessN + aboutN ? `<span class="pn num">${guessN + aboutN}</span>` : ''}<span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`);
   }
   if (o) { const sk = daysToWd(wdOf(st, 'sessDay', 0)), ow = wdOf(st, 'outDay', 5), nT = all('topic').filter(x => x.data.sess >= sessDate() && !x.data.d).length;
     parts.push(`<button class="card playbtn" data-go2="us:sunday"><span class="pi">🗣️</span><span class="pt"><b>${esc(sessName())} · ${relDay(sk)}</b><span class="muted">${T("{0} مواضيع مقيدين", nT)}${ow >= 0 ? ` · 🚶 ${T("الخرجة")} ${relDay(daysToWd(ow))}` : ''}</span></span><span class="pa">${LANG === 'en' ? '›' : '‹'}</span></button>`); }
@@ -305,6 +305,7 @@ function home() {
   if (occ.length) parts.push(`<div class="grid2">${occ.slice(0, 2).map(([t, n, d]) => `<div class="card occ"><span class="muted">${esc(t)}</span><span class="d num">${n}</span><span class="muted">${T("يوم باقي")} · ${d}</span></div>`).join('')}</div>`);
   if (o) {
     const pc = peaceCard(); if (pc.includes('incoming')) parts.splice(1, 0, pc);   // a pending request goes to the top
+    ciFor(v).slice(0, 2).reverse().forEach(x => parts.splice(1, 0, ciCard(x)));
   } else parts.push(pairWaiting());
   parts.push(`<div class="card mine"><div class="row between"><h2>${T("أنا اليوم")}</h2><button class="btn ghost" data-act="mymood" style="padding:6px 14px;font-size:13px">${T("بدل")}</button></div>
     <div class="moodrow me"><div><span class="e">${MIC[pv.mood] || '💬'}</span><span>${T("النهار")}<b>${esc(pv.mood ? T(pv.mood) : T("اختار"))}</b></span></div>
@@ -387,9 +388,29 @@ const goalOf = () => +(settings().goal || 15);
 const lastReward = u => all('reward').filter(x => x.owner === u).reduce((m, x) => Math.max(m, x.data.at || 0), 0);
 function points(u) {
   const since = lastReward(u), t = x => x.data.at || x.updated_at || 0;
-  return ['thank', 'deed', 'tdone', 'hdone'].reduce((n, k) => n + all(k).filter(x => x.owner === u && t(x) > since).length, 0);
+  const own = ['thank', 'deed', 'tdone', 'hdone', 'about', 'guess'].reduce((n, k) => n + all(k).filter(x => x.owner === u && t(x) > since).length, 0);
+  const cq = all('cq').filter(x => x.data.to === u && (x.data.ansAt || 0) > since).length;
+  const ci = all('ci').filter(x => (x.owner === u || x.data.to === u) && (x.data.ansAt || 0) > since).length;
+  const tog = all('tog').filter(x => x.data.ok && (x.data.okAt || 0) > since).length;
+  return own + cq + ci + tog;
 }
 const rewardsOwed = () => all('reward').filter(x => x.owner === PARTNER() && !x.data.given);
+// quick check-ins ("how's your mood?", "are you hungry?") and things we did together
+const CHECKINS = [
+  { k: 'mood', q: ['كيداير المود ديالك؟', 'كيداير المود ديالك؟'], a: [['مزيان ❤', 'عادي', 'عيان شوية', 'ماشي مزيان'], ['مزيانة ❤', 'عادي', 'عيانة شوية', 'ماشي مزيانة']] },
+  { k: 'hungry', q: ['واش فيك الجوع؟', 'واش فيك الجوع؟'], a: [['إيه بزاف 😋', 'شوية', 'لا، شبعان'], ['إيه بزاف 😋', 'شوية', 'لا، شبعانة']] },
+  { k: 'tired', q: ['واش عيان؟', 'واش عيانة؟'], a: [['لا، مزيان', 'شوية', 'بزاف 😴'], ['لا، مزيانة', 'شوية', 'بزاف 😴']] },
+  { k: 'need', q: ['واش محتاج شي حاجة؟', 'واش محتاجة شي حاجة؟'], a: [['لا شكرا ❤', 'إيه، عيط ليا', 'جيب ليا شي حاجة معاك'], ['لا شكرا ❤', 'إيه، عيط ليا', 'جيب ليا شي حاجة معاك']] },
+  { k: 'where', q: ['فين وصلتي؟', 'فين وصلتي؟'], a: [['فالخدمة', 'فالطريق', 'فالدار', 'مع العائلة'], ['فالخدمة', 'فالطريق', 'فالدار', 'مع العائلة']] },
+  { k: 'bring', q: ['واش نجيب ليك شي حاجة معايا؟', 'واش نجيب ليك شي حاجة معايا؟'], a: [['لا شكرا', 'الخبز', 'شي حلوى 😋', 'غادي نقول ليك'], ['لا شكرا', 'الخبز', 'شي حلوى 😋', 'غادي نقول ليك']] },
+  { k: 'talk', q: ['واش نهضرو شوية؟', 'واش نهضرو شوية؟'], a: [['إيه دابا ❤', 'من بعد شوية', 'فالعشية'], ['إيه دابا ❤', 'من بعد شوية', 'فالعشية']] }];
+const TOG_IDEAS = ['🎯 لعبنا مع بعض', '☕ هضرنا شوية', '🚶 تمشينا', '🕌 صلينا مع بعض', '🎬 تفرجنا ففيلم', '🍳 طيبنا مع بعض', '📖 قرينا القرآن'];
+const ciFor = u => all('ci').filter(x => x.data.to === u && x.data.ans === undefined).sort((a, b) => a.data.at - b.data.at);
+function ciCard(x) {
+  const c = CHECKINS.find(c => c.k === x.data.k), ans = c ? c.a[fem(ME()) ? 1 : 0] : [];
+  return `<div class="card glow ci-in"><div class="muted" style="font-size:12.5px">💬 ${T(g(x.owner, "{0} كيسول:", "{0} كتسول:"), esc(nm(x.owner)))}</div><h3 style="margin:4px 0 10px">${esc(T(x.data.q))}</h3>
+    <div class="chips">${ans.map(a => `<button class="chip" data-cians="${x.id}|${esc(a)}">${esc(T(a))}</button>`).join('')}<button class="chip" data-ciown="${x.id}">✍️ ${T("جواب آخر")}</button></div></div>`;
+}
 function loveScr() {
   const v = ME(), o = PARTNER(); if (!o) return `<h2>${T("حبنا")}</h2>` + pairWaiting();
   const gl = goalOf(), bar = u => { const p = Math.min(points(u), gl); return `<div class="lprog"><img src="${face(u)}" alt=""><div style="flex:1"><div class="row between"><b>${esc(nm(u))}</b><span class="num muted">${p}/${gl}</span></div><div class="lbar big"><i style="width:${p / gl * 100}%"></i></div></div></div>`; };
@@ -405,6 +426,11 @@ function loveScr() {
     <div class="row" style="gap:8px;margin-top:10px">${tt[0] === 'say' ? `<button class="btn" style="padding:7px 14px;font-size:13px" data-say="${esc(T(tt[1]))}">${T("شوف وصيفط ❤")}</button>` : `<button class="btn" style="padding:7px 14px;font-size:13px" data-dodid="${esc(tt[1])}">${T("درتها ✓")}</button>`}<button class="btn ghost" style="padding:7px 12px;font-size:13px" data-act="touchnext">↻ ${T("فكرة أخرى")}</button></div></div>` : ''}
   <div class="card"><h3>💐 ${T("كلام تقولو ل{0}", esc(nm(o)))}</h3><div class="chips" style="margin-top:8px">${L.filter(x => x[0] === 'say').map(x => `<button class="chip" data-say="${esc(T(x[1]))}">${esc(T(x[1]))}</button>`).join('')}<button class="chip" data-say="">✍️ ${T("كلام ديالك")}</button></div></div>
   <div class="card"><h3>💡 ${T("حوايج تديرها ل{0}", esc(nm(o)))}</h3><div class="list" style="gap:6px;margin-top:8px">${L.filter(x => x[0] === 'do').map(x => `<div class="row between"><span>${esc(T(x[1]))}</span><button class="btn ghost" style="padding:5px 10px;font-size:12.5px" data-dodid="${esc(x[1])}">${T("درتها ✓")}</button></div>`).join('')}</div></div>
+  <div class="card"><h3>💬 ${T("سول {0}", esc(nm(o)))}</h3><div class="chips" style="margin-top:8px">${CHECKINS.map(c => `<button class="chip" data-ciask="${c.k}">${esc(T(c.q[fem(o) ? 1 : 0]))}</button>`).join('')}</div>
+    ${(() => { const last = all('ci').filter(x => x.owner === v).sort((a, b) => b.data.at - a.data.at).slice(0, 3); return last.length ? `<div class="list" style="gap:6px;margin-top:10px">${last.map(x => `<div class="row between" style="font-size:14px"><span>${esc(T(x.data.q))}</span><b style="color:var(--accent)">${x.data.ans !== undefined ? esc(T(x.data.ans)) : '⏳'}</b></div>`).join('')}</div>` : ''; })()}</div>
+  <div class="card"><h3>🤝 ${T("درنا مع بعض")}</h3><p class="muted" style="margin:4px 0 8px;font-size:13px">${T("سجل حاجة درتوها بجوج، والآخر يأكد. +1 لكل واحد فيكم.")}</p>
+    <div class="chips">${TOG_IDEAS.map(t => `<button class="chip" data-tog="${esc(t)}">${esc(T(t))}</button>`).join('')}</div>
+    ${(() => { const ts = all('tog').filter(x => !x.data.ok || Date.now() - (x.data.okAt || 0) < 7 * 864e5).sort((a, b) => b.data.at - a.data.at); return ts.length ? `<div class="list" style="gap:6px;margin-top:10px">${ts.map(x => `<div class="row between" style="font-size:14px"><span>${esc(T(x.data.t))}</span>${x.data.ok ? '<span class="pill ok">✓ +1</span>' : x.owner === v ? `<span class="pill gold">${T("كنتسناو التأكيد")}</span>` : `<button class="btn" style="padding:5px 12px;font-size:12.5px" data-togok="${x.id}">${T("إيه ✓")}</button>`}</div>`).join('')}</div>` : ''; })()}</div>
   <div class="card"><h3>⚡ ${T("إشارات سريعة")}</h3><div class="sig" style="margin-top:8px">${[...SIGNALS.map(x => T(x)), ...mine].map(x => `<button data-sig="${esc(x)}">${esc(x)}</button>`).join('')}<button data-act="customsig" class="add">${T("+ ديالك")}</button></div></div>
   <div class="grid2"><button class="card bigact" data-sig="${esc(T("🎯 يلاه نلعبو!"))}"><span>🎯</span><b>${T("يلاه نلعبو")}</b></button><button class="card bigact" data-act="peacenew"><span>🕊️</span><b>${T("طلب الصلح")}</b></button></div>
   ${pc && !pc.includes('incoming') ? pc : ''}
@@ -671,6 +697,7 @@ function us() {
           ${arr.map(x => `<div class="row ${x.data.d ? 'muted' : ''}"><button class="check ${x.data.d ? 'on' : ''}" data-li="${x.id}">${x.data.d ? '✓' : ''}</button><span style="flex:1;${x.data.d ? 'text-decoration:line-through' : ''}">${esc(x.data.t)}</span><button class="del" data-del="${x.id}">✕</button></div>`).join('')}</div></div>`; }).join('')}
         <p class="muted">${T("بالبوطونة + كتزيد حاجة لشي ليستة، ولا ليستة جديدة.")}</p>` },
     cal: { ic: '📅', t: T("الكاليندي"), sub: T("التذكيرات والمناسبات ديال الشهر"), html: () => remindersScr('cal') },
+    play: { ic: '🎯', t: T("نلعبو"), sub: T("شكون كيعرف الآخر كثر؟"), tab: 'play' },
     mem: { ic: '📸', t: T("الذكريات"), sub: T("{0} ذكريات", all('mem').length), tab: 'mem' },
     gift: { ic: '🎁', t: T("الهدايا"), sub: T("الليستة السرية ديال الهدايا"), tab: 'gift' },
     deen: { ic: '🤲', t: T("الأذكار"), sub: T("{0} تذكيرات خدامين", Object.values(pv.adhkar || {}).filter(Boolean).length),
@@ -758,14 +785,14 @@ function render() {
   if (CLOUD && S.gate) { app.innerHTML = gateScreen(); tabs.parentElement.hidden = true; fab.hidden = true; return; }
   tabs.parentElement.hidden = false;
   if (CLOUD && ME() && DB.meta.couple && profile(ME()).lang !== LANG) setProfile({ lang: LANG });   // so the partner's notifications reach me in my language
-  const scr = { home, love: loveScr, rem: todoScr, play: () => `<h2>🎯 ${T("نلعبو")}</h2><p class="muted" style="margin-top:-4px">${T("شكون كيعرف الآخر كثر؟")}</p>${quizCard()}${myCqList()}`, gift: gifts, mem: memories, us }[S.tab]();
+  const scr = { home, love: loveScr, rem: todoScr, play: () => `<div class="row" style="gap:8px"><button class="iconb" data-tab="us" aria-label="${T("رجوع")}">${LANG === 'en' ? '←' : '→'}</button><h2>🎯 ${T("نلعبو")}</h2></div><p class="muted" style="margin-top:-4px">${T("شكون كيعرف الآخر كثر؟")}</p>${quizCard()}${myCqList()}`, gift: gifts, mem: memories, us }[S.tab]();
   const sw = !CLOUD ? `<div class="who" role="group" aria-label="${T("شوف التطبيق من تيليفون")}">${DB.members.map(m => `<button class="${S.demoMe === m.user_id ? 'on' + (m.gender === 'f' ? ' h' : '') : ''}" data-demo="${m.user_id}">${esc(m.name)}</button>`).join('')}</div>` : `<span class="sync ${S.sync}"><i></i>${S.sync === 'busy' ? T("كنزامن") : S.sync === 'err' ? T("ما تزامنش") : S.sync === 'off' ? T("بلا انترنت") : ''}</span>`;
   const v = ME(), o = PARTNER();
   const avs = `<div class="avs">${[v, o].filter(Boolean).map(id => `<img src="${face(id)}" alt="${esc(nm(id))}">`).join('')}</div>`;
   const bn = bellInfo(), badge = bn.fresh.length ? `<span class="badge num">${bn.fresh.length > 9 ? '9+' : bn.fresh.length}</span>` : (bn.week.length ? '<span class="badge dot"></span>' : '');
   app.innerHTML = `<div class="top">${avs}<div class="row" style="gap:8px"><button class="tpill" data-act="together"><span class="fl">${togetherIcon(settings())}</span><span class="tt">${esc(togetherText(settings()))}</span></button><button class="bell" data-act="bell" aria-label="${T("الإشعارات")}"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>${badge}</button></div></div>
     ${!CLOUD ? `<div class="sample"><span>${T("نسخة تجريبية: شوف من تيليفون")}</span>${sw}</div>` : (S.sync === 'err' || S.sync === 'off' ? `<div class="sample">${sw}</div>` : '')}${scr}`;
-  tabs.innerHTML = TABS.map(([k, l]) => `<button class="${S.tab === k || ((S.tab === 'gift' || S.tab === 'mem') && k === 'us') ? 'on' : ''}" data-tab="${k}" aria-label="${T(l)}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span>${T(l)}</span></button>`).join('');
+  tabs.innerHTML = TABS.map(([k, l]) => `<button class="${S.tab === k || (['gift', 'mem', 'play'].includes(S.tab) && k === 'us') ? 'on' : ''}" data-tab="${k}" aria-label="${T(l)}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span>${T(l)}</span></button>`).join('');
   fab.hidden = S.tab === 'home' || S.tab === 'play' || S.tab === 'love' || (S.tab === 'rem' && (S.remTab || 'tasks') !== 'rem' && !PARTNER()) || (S.tab === 'us' && !['plan', 'money', 'sunday'].includes(S.usSec)) || (S.tab === 'gift' && !PARTNER());
 }
 function gateScreen() {
@@ -925,6 +952,11 @@ document.addEventListener('click', async e => {
   else if (d.act === 'touchnext') { S.touchShift = (S.touchShift || 0) + 1; }
   else if (d.say !== undefined) { sheet(`<h2>💐 ${T("رسالة ل{0}", esc(nm(o)))}</h2><p class="muted" style="margin:0">${T("بدل فيها كيف بغيتي. ما كتتصيفط حتى تضغط صيفط.")}</p><label>${T("الرسالة")}<textarea name="t" rows="3" required>${esc(d.say)}</textarea></label>`, f => sendLove(f.t.trim()), T("صيفط ❤")); return; }
   else if (d.dodid) { put('deed', { t: d.dodid, at: Date.now() }); if (todayTouch() && todayTouch()[1] === d.dodid) put('ln', { day: todayISO() }, { id: `ln:${v}:${todayISO()}`, private: true }); notifyPartner(() => `💡 ${T("{0}: {1} ❤", nm(v), T(d.dodid))}`); toast(T("وصل إشعار ل{0}", nm(o))); }
+  else if (d.ciask) { const c = CHECKINS.find(c => c.k === d.ciask), q = c.q[fem(o) ? 1 : 0]; put('ci', { k: c.k, q, to: o, at: Date.now() }); notifyPartner(() => `💬 ${nm(v)}: ${T(q)}`); toast(T("وصل إشعار ل{0}", nm(o))); }
+  else if (d.cians) { const [id, a] = d.cians.split('|'); const x = get(id); if (!x) return; put('ci', { ans: a, ansAt: Date.now() }, { id }); notifyPartner(() => `💬 ${nm(v)}: ${T(a)} (${T(x.data.q)})`); toast(T("وصل إشعار ل{0}", nm(o))); }
+  else if (d.ciown) { const x = get(d.ciown); sheet(`<h2>💬 ${esc(T(x.data.q))}</h2><label>${T("الجواب")}<input name="a" required></label>`, f => { put('ci', { ans: f.a.trim(), ansAt: Date.now() }, { id: x.id }); notifyPartner(() => `💬 ${nm(v)}: ${f.a.trim()} (${T(x.data.q)})`); }, T("صيفط")); return; }
+  else if (d.tog) { put('tog', { t: d.tog, at: Date.now(), ok: false }); notifyPartner(() => `🤝 ${T("{0} سجل: {1}. أكد باش تزيدو +1 ❤", nm(v), T(d.tog))}`); toast(T("وصل إشعار ل{0}", nm(o))); }
+  else if (d.togok) { const x = get(d.togok); put('tog', { ok: true, okAt: Date.now() }, { id: d.togok }); notifyPartner(() => `🤝 ${T(g(v, "{0} أكد: {1} (+1 لكل واحد)", "{0} أكدات: {1} (+1 لكل واحد)"), nm(v), T(x.data.t))}`); }
   else if (d.act === 'claim') { const bg = sheet(`<h2>🎉 ${T("شنو بغيتي من عند {0}؟", esc(nm(o)))}</h2><div class="chips">${REWARDS.map(t => `<button type="button" class="chip" data-fill="${esc(T(t))}">${T(t)}</button>`).join('')}</div><label>${T("المكافأة")}<input id="f-rw" name="t" required></label>`,
       f => { put('reward', { choice: f.t.trim(), at: Date.now(), given: false }); notifyPartner(() => `🎉 ${T(g(v, "{0} عمر البار ديال الحب وبغا: {1}", "{0} عمرات البار ديال الحب وبغات: {1}"), nm(v), f.t.trim())}`); toast(T("وصل إشعار ل{0}", nm(o))); }, T("اختار"));
     bg.addEventListener('click', e => { const c = e.target.closest('[data-fill]'); if (c) bg.querySelector('#f-rw').value = c.dataset.fill; }); return; }
@@ -966,7 +998,7 @@ document.addEventListener('click', async e => {
   }
   else if (d.cqans) { const x = get(d.cqans); if (!x) return; let ans;
     if (x.data.opts) { if (S.pick === null || S.pick === undefined) return; ans = x.data.opts[S.pick]; } else { ans = (($('cq-ans') || {}).value || '').trim(); if (!ans) { toast(T("كتب الجواب ديالك")); return; } }
-    S.pick = null; put('cq', { ans }, { id: x.id }); notifyPartner(() => `💭 ${T(g(v, "{0} جاوب على السؤال ديالك: {1}", "{0} جاوبات على السؤال ديالك: {1}"), nm(v), x.data.q)}`); toast(T("وصل إشعار ل{0}", nm(o))); }
+    S.pick = null; put('cq', { ans, ansAt: Date.now() }, { id: x.id }); notifyPartner(() => `💭 ${T(g(v, "{0} جاوب على السؤال ديالك: {1}", "{0} جاوبات على السؤال ديالك: {1}"), nm(v), x.data.q)}`); toast(T("وصل إشعار ل{0}", nm(o))); }
   else if (d.qsubmit) { const [kind, qid] = d.qsubmit.split('|'), a = S.pick; if (a === null || a === undefined) return; S.pick = null;
     if (kind === 'about') {
       const q = QUIZ.find(x => x.id === qid); let data = { qid, a, day: todayISO() };
