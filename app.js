@@ -1434,9 +1434,7 @@ function us(hub) {
     money: { ic: '💰', t: T("فلوسنا"), sub: !o ? T("الديون والأهداف") : bal === 0 ? T("ما كاين حتى دين") : `${balTxt} ${Math.abs(bal)} ${T("درهم")}`,
       html: () => `${o ? `<div class="card"><div class="row between"><h3>${T("الحساب بيناتنا")}</h3><button class="btn ghost" style="padding:5px 10px;font-size:13px" data-act="adddebt">${T("+ زيد")}</button></div>
         <div style="text-align:center;margin:10px 0"><div class="muted">${balTxt}</div>${bal ? `<div class="num" style="font-size:28px;font-weight:700;color:${bal > 0 ? 'var(--ok)' : 'var(--accent)'}">${Math.abs(bal)} ${T("درهم")}</div>` : ''}</div>
-        <div class="list" style="gap:6px">${[...debts].sort((a, b) => a.data.paid - b.data.paid || String(b.data.date).localeCompare(a.data.date)).map(x => `<div class="row ${x.data.paid ? 'muted' : ''}" style="gap:8px">
-          <span class="pill ${x.data.from === v ? 'ok' : ''}" style="flex:none">${x.data.from === v ? T("سلفت") : T("تسلفت")}</span><span style="flex:1;min-width:0;${x.data.paid ? 'text-decoration:line-through' : ''}">${esc(x.data.n)}</span>
-          <b class="num" style="flex:none">${x.data.amt}</b><button class="check ${x.data.paid ? 'on' : ''}" data-debt="${x.id}" aria-label="${T("تخلص")}">${x.data.paid ? '✓' : ''}</button></div>`).join('')}</div>
+        <div class="list" style="gap:6px">${[...debts].sort((a, b) => a.data.paid - b.data.paid || String(b.data.date).localeCompare(a.data.date)).map(debtRow).join('')}</div>
         <p class="muted" style="margin:8px 0 0">${T("علم ✓ ملي يتخلص الدين. كل زيادة كيوصل عليها إشعار للآخر.")}</p></div>` : pairWaiting()}
         ${goals.map(gl => { const pct = Math.min(100, Math.round(gl.data.have / gl.data.need * 100)) || 0; return `<div class="card goal"><div class="row between"><h3>${esc(gl.data.t)}</h3><span class="pill gold num">${pct}%</span></div>
           <div class="bar"><i style="width:${pct}%"></i></div><div class="row between muted num"><span>${gl.data.have} ${T("درهم")}</span><span>${T("الهدف:")} ${gl.data.need} ${T("درهم")}</span></div>
@@ -1628,12 +1626,41 @@ function addFor() {
   if (['us', 'house', 'story'].includes(S.tab) && S.usSec === 'money') return openDebt();
   if (['us', 'house', 'story'].includes(S.tab) && S.usSec === 'sunday') return sheet(`<h2>${T("موضوع ل{0}", esc(sessName()))}</h2><label>${T("شنو بغيتي تهضر عليه ولا تتفكرو؟")}<textarea name="t" rows="3" required></textarea></label>`, f => addTopic(f.t.trim()));
 }
+// debts: type (loan / bought / bill / other) and partial payments; items written by Kunnash use the same fields
+const DT = { loan: '💸', bought: '🛍️', bill: '🧾', other: '📌' };
+function debtLabel(x) {
+  const v = ME(), o = PARTNER(), mine = x.data.from === v, t = x.data.t || 'loan';
+  if (t === 'bought') return mine ? T(g(o, "خلصت عليه", "خلصت عليها")) : T(g(o, "خلص عليا", "خلصات عليا"));
+  if (t === 'bill') return T("فاتورة مشتركة");
+  if (t === 'other') return T("أخرى");
+  return mine ? T("سلفت") : T("تسلفت");
+}
+const debtCur = x => x.data.cur && x.data.cur !== 'MAD' ? x.data.cur : T("درهم");
+function debtRow(x) {
+  const d = x.data, v = ME(), total = +d.total || 0, paidA = +d.paidAmt || 0, part = !d.paid && total > 0 && paidA > 0, pays = d.pays || [];
+  return `<div class="debt ${d.paid ? 'muted' : ''}"><div class="row" style="gap:8px">
+    <span class="pill ${d.from === v ? 'ok' : ''}" style="flex:none">${DT[d.t] || DT.loan} ${debtLabel(x)}</span><span style="flex:1;min-width:0;${d.paid ? 'text-decoration:line-through' : ''}">${esc(d.n)}</span>
+    <b class="num" style="flex:none">${d.amt}${d.cur && d.cur !== 'MAD' ? ' ' + esc(d.cur) : ''}</b><button class="check ${d.paid ? 'on' : ''}" data-debt="${x.id}" aria-label="${T("تخلص")}">${d.paid ? '✓' : ''}</button></div>
+    ${part ? `<div class="debt-pr"><div class="bar"><i style="width:${Math.min(100, paidA / total * 100)}%"></i></div><span class="muted num">${T("تخلص {0} من {1}", paidA, total)}</span></div>` : ''}
+    ${pays.length ? `<details class="debt-pays"><summary class="muted">${T("الخلصات ({0})", pays.length)}</summary>${pays.map(p => `<div class="row between muted" style="font-size:12.5px"><span>${p.d ? fmtDate(p.d) : ''}${p.n ? ' · ' + esc(p.n) : ''}${p.sadaqa ? ' · 🤲 ' + T("صدقة") : ''}</span><b class="num">${p.a}</b></div>`).join('')}</details>` : ''}
+    ${!d.paid ? `<button class="btn ghost debt-pay" data-debtpay="${x.id}">+ ${T("خلصة")}</button>` : ''}</div>`;
+}
+function debtPay(id) {
+  const x = get(id), v = ME(); if (!x) return; const d = x.data, total = +d.total || (+d.amt + (+d.paidAmt || 0));
+  sheet(`<h2>💵 ${esc(d.n)}</h2><p class="muted" style="margin:0">${T("باقي {0} {1}", d.amt, debtCur(x))}</p>
+    <label>${T("شحال تخلص؟")}<input name="a" type="number" inputmode="decimal" step="any" required max="${d.amt}"></label><label>${T("ملاحظة (اختيارية)")}<input name="n"></label>`,
+    f => { const a = +f.a; if (!(a > 0)) return false; const paidAmt = Math.min(total, (+d.paidAmt || 0) + a), left = +(total - paidAmt).toFixed(2), done = left <= 0;
+      put('debt', { total, paidAmt, amt: done ? total : left, paid: done, pays: [...(d.pays || []), { a, d: todayISO(), n: f.n || '' }] }, { id });
+      notifyPartner(() => `💵 ${T(g(v, "{0} سجل خلصة {1} {2} على \"{3}\"", "{0} سجلات خلصة {1} {2} على \"{3}\""), nm(v), a, debtCur(x), d.n)}${done ? ' ✅' : ''}`); }, T("سجل"));
+}
 function openDebt() {
   const v = ME(), o = PARTNER(); if (!o) return;
   sheet(`<h2>${T("دين جديد")}</h2>
     <label>${T("شكون سلف لشكون؟")}<select id="f-dw" name="w"><option value="me">${T("أنا سلفت ل{0}", esc(nm(o)))}</option><option value="o">${T(g(o, "{0} سلف ليا", "{0} سلفات ليا"), esc(nm(o)))}</option></select></label>
-    <label>${T("المبلغ (درهم)")}<input id="f-da" name="a" type="number" inputmode="decimal" required></label><label>${T("على شنو؟")}<input id="f-dn" name="n" required placeholder="${T("مثلا: الكادو ديال ماما")}"></label>`,
-    f => { put('debt', { from: f.w === 'me' ? v : o, amt: +f.a, n: f.n, date: todayISO(), paid: false }); notifyPartner(() => `💰 ${nm(v)} ${T("زاد دين:")} ${f.a} ${T("درهم")} (${f.n})`); toast(T("تزاد، و{0} وصلو إشعار", nm(o))); });
+    <label>${T("النوع")}<select name="t"><option value="loan">💸 ${T("سلف")}</option><option value="bought">🛍️ ${T("خلص عليا / شرا ليا")}</option><option value="bill">🧾 ${T("فاتورة مشتركة")}</option><option value="other">📌 ${T("أخرى")}</option></select></label>
+    <label>${T("المبلغ (درهم)")}<input id="f-da" name="a" type="number" inputmode="decimal" step="any" required></label><label>${T("تخلص منو شي حاجة؟ (اختياري)")}<input name="p" type="number" inputmode="decimal" step="any" placeholder="0"></label><label>${T("على شنو؟")}<input id="f-dn" name="n" required placeholder="${T("مثلا: الكادو ديال ماما")}"></label>`,
+    f => { const total = +f.a, pa = Math.min(total, +f.p || 0); if (!(total > 0)) return false;
+      put('debt', Object.assign({ from: f.w === 'me' ? v : o, amt: total - pa > 0 ? +(total - pa).toFixed(2) : total, n: f.n, date: todayISO(), paid: pa >= total, t: f.t, total }, pa > 0 ? { paidAmt: pa, pays: [{ a: pa, d: todayISO(), n: '' }] } : {})); notifyPartner(() => `💰 ${nm(v)} ${T("زاد دين:")} ${f.a} ${T("درهم")} (${f.n})`); toast(T("تزاد، و{0} وصلو إشعار", nm(o))); });
 }
 
 // ---------- lock ----------
@@ -1788,8 +1815,9 @@ document.addEventListener('click', async e => {
   else if (d.adddeal) { addDeal(d.adddeal); }
   else if (d.deal) { put('deal', { ok: true }, { id: d.deal }); const x = get(d.deal); notifyPartner(() => `🤝 ${T(g(v, "{0} وافق: {1}", "{0} وافقات: {1}"), nm(v), T(x.data.t))}`); }
   else if (d.li) { const x = get(d.li); put('li', { d: !x.data.d }, { id: x.id }); }
-  else if (d.debt) { const x = get(d.debt), nowPaid = !x.data.paid; put('debt', { paid: nowPaid }, { id: x.id }); if (nowPaid) notifyPartner(() => `✅ ${nm(v)} ${T("علم بلي تخلص:")} ${x.data.n}`); }
+  else if (d.debt) { const x = get(d.debt), nowPaid = !x.data.paid; const tt = +x.data.total || 0, ps = (x.data.pays || []).reduce((n, q) => n + (+q.a || 0), 0); put('debt', Object.assign({ paid: nowPaid }, tt ? (nowPaid ? { amt: tt, paidAmt: tt } : { paidAmt: ps, amt: +(tt - ps).toFixed(2) || tt }) : {}), { id: x.id }); if (nowPaid) notifyPartner(() => `✅ ${nm(v)} ${T("علم بلي تخلص:")} ${x.data.n}`); }
   else if (d.act === 'adddebt') { openDebt(); return; }
+  else if (d.debtpay) { debtPay(d.debtpay); return; }
   else if (d.act === 'addgoal') { sheet(`<h2>${T("هدف جديد")}</h2><label>${T("شنو الهدف؟")}<input id="f-gt" name="t" required placeholder="${T("مثلا: فلوس السفر")}"></label><label>${T("شحال خاصنا (درهم)")}<input id="f-gn" name="need" type="number" inputmode="numeric" required></label><label>${T("شحال عندنا دابا")}<input id="f-gh" name="have" type="number" inputmode="numeric" value="0"></label>`, f => { put('goal', { t: f.t, need: +f.need, have: +f.have || 0 }); }); return; }
   else if (d.goaladd) { const gl = get(d.goaladd); sheet(`<h2>${T("زيد ل\"{0}\"", esc(gl.data.t))}</h2><label>${T("شحال (درهم)")}<input id="f-ga" name="a" type="number" inputmode="numeric" required></label>`, f => { put('goal', { have: Math.max(0, gl.data.have + +f.a) }, { id: gl.id }); if (o) notifyPartner(() => '🎯 ' + T("{0} زاد {1} درهم ل\"{2}\"", nm(v), f.a, gl.data.t)); }); return; }
   else if (d.act === 'idea') { let n; do { n = IDEAS[Math.floor(Math.random() * IDEAS.length)]; } while (n === S.idea); S.idea = n; }
