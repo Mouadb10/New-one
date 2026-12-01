@@ -1627,11 +1627,12 @@ function addFor() {
   if (['us', 'house', 'story'].includes(S.tab) && S.usSec === 'sunday') return sheet(`<h2>${T("موضوع ل{0}", esc(sessName()))}</h2><label>${T("شنو بغيتي تهضر عليه ولا تتفكرو؟")}<textarea name="t" rows="3" required></textarea></label>`, f => addTopic(f.t.trim()));
 }
 // debts: type (loan / bought / bill / other) and partial payments; items written by Kunnash use the same fields
-const DT = { loan: '💸', bought: '🛍️', bill: '🧾', other: '📌' };
+const DT = { loan: '💸', bought: '🛍️', bill: '🧾', work: '🛠️', other: '📌' };
 function debtLabel(x) {
   const v = ME(), o = PARTNER(), mine = x.data.from === v, t = x.data.t || 'loan';
   if (t === 'bought') return mine ? T(g(o, "خلصت عليه", "خلصت عليها")) : T(g(o, "خلص عليا", "خلصات عليا"));
   if (t === 'bill') return T("فاتورة مشتركة");
+  if (t === 'work') return mine ? T(g(o, "خدمت ليه", "خدمت ليها")) : T(g(o, "خدم ليا", "خدمات ليا"));
   if (t === 'other') return T("أخرى");
   return mine ? T("سلفت") : T("تسلفت");
 }
@@ -1657,7 +1658,7 @@ function openDebt() {
   const v = ME(), o = PARTNER(); if (!o) return;
   sheet(`<h2>${T("دين جديد")}</h2>
     <label>${T("شكون سلف لشكون؟")}<select id="f-dw" name="w"><option value="me">${T("أنا سلفت ل{0}", esc(nm(o)))}</option><option value="o">${T(g(o, "{0} سلف ليا", "{0} سلفات ليا"), esc(nm(o)))}</option></select></label>
-    <label>${T("النوع")}<select name="t"><option value="loan">💸 ${T("سلف")}</option><option value="bought">🛍️ ${T("خلص عليا / شرا ليا")}</option><option value="bill">🧾 ${T("فاتورة مشتركة")}</option><option value="other">📌 ${T("أخرى")}</option></select></label>
+    <label>${T("النوع")}<select name="t"><option value="loan">💸 ${T("سلف")}</option><option value="bought">🛍️ ${T("خلص عليا / شرا ليا")}</option><option value="bill">🧾 ${T("فاتورة مشتركة")}</option><option value="work">🛠️ ${T("خلاص ديال خدمة")}</option><option value="other">📌 ${T("أخرى")}</option></select></label>
     <label>${T("المبلغ (درهم)")}<input id="f-da" name="a" type="number" inputmode="decimal" step="any" required></label><label>${T("تخلص منو شي حاجة؟ (اختياري)")}<input name="p" type="number" inputmode="decimal" step="any" placeholder="0"></label><label>${T("على شنو؟")}<input id="f-dn" name="n" required placeholder="${T("مثلا: الكادو ديال ماما")}"></label>`,
     f => { const total = +f.a, pa = Math.min(total, +f.p || 0); if (!(total > 0)) return false;
       put('debt', Object.assign({ from: f.w === 'me' ? v : o, amt: total - pa > 0 ? +(total - pa).toFixed(2) : total, n: f.n, date: todayISO(), paid: pa >= total, t: f.t, total }, pa > 0 ? { paidAmt: pa, pays: [{ a: pa, d: todayISO(), n: '' }] } : {})); notifyPartner(() => `💰 ${nm(v)} ${T("زاد دين:")} ${f.a} ${T("درهم")} (${f.n})`); toast(T("تزاد، و{0} وصلو إشعار", nm(o))); });
