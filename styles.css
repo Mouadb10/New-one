@@ -703,3 +703,6 @@ h3{font-size:19px}.tile b{font-size:18px}
 .nas-t{font-family:var(--f-quran)}
 h2,h3,.card h3,.tile b{font-weight:600}h3{font-size:16.5px}.tile b{font-size:15.5px}.dsh h3{font-size:21px}.sp-nm{font-size:40px}.sp-tg{font-family:var(--f-quran)}
 .mtile .cap{color:#fff;font:inherit;width:auto}
+
+.card.petsug{background:var(--paper);border:1px dashed var(--line);box-shadow:none}
+.petwho .seg button{flex:1}

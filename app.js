@@ -376,7 +376,11 @@ function home() {
   const mt = o ? myTasks() : [];
   if (mt.length) parts.push(card('✅', T("عندك {0} مهام", mt.length), esc(mt.slice(0, 2).map(x => x.data.t).join('، ')), 'data-go2="rem:tasks"', `<span class="pn num">${mt.length}</span>`));
   { const pp = pets().map(p => [p, petPending(p)]).filter(x => x[1].length);
-    if (pp.length) parts.push(card('🐾', T("الحيوانات محتاجين"), pp.map(([p, t]) => esc(p.data.name) + ' ' + t.map(x => x[1]).join('')).join(' · '), 'data-go2="us:pets"')); }
+    const pl = pp.map(([p, t]) => esc(p.data.name) + ' ' + t.map(x => x[1]).join('')).join(' · ');
+    if (pp.length && petMine()) parts.push(card('🐾', T("الحيوانات محتاجين"), pl, 'data-go2="us:pets"'));
+    else if (pp.length && petOn() && DB.meta.petSug !== todayISO() && new Date().getHours() >= 12) { const w = petWho();
+      parts.push(`<div class="card petsug row" style="gap:10px"><span style="font-size:24px">💡</span><div style="flex:1;min-width:0"><b>${T(g(ME(), "بغيتي تعاون {0} اليوم؟", "بغيتي تعاوني {0} اليوم؟"), esc(nm(w)))}</b><div class="muted" style="font-size:12.5px">${T(g(ME(), "الحيوانات مكلفة بيهم {0}، ولكن تقدر تتهلا فيهم نتا اليوم", "الحيوانات مكلفة بيهم {0}، ولكن تقدري تتهلاي فيهم نتي اليوم"), esc(nm(w)))}: ${pl}</div>
+        <div class="row" style="gap:8px;margin-top:8px"><button class="btn" style="padding:7px 14px" data-go2="us:pets">🐾 ${T("غادي نتهلا فيهم")}</button><button class="btn ghost" style="padding:7px 14px" data-petsug="1">${T("ماشي اليوم")}</button></div></div></div>`); } }
   if (o && !touchDoneToday()) parts.push(card('💡', T("عندك لمسة اليوم ل{0}", esc(nm(o))), T(g(o, "فكرة صغيرة تفرحو بيها", "فكرة صغيرة تفرحها بيها")), 'data-tab="love"'));
   if (!counters(st).length) parts.push(`<div class="card glow row between"><span>${T("زيد التاريخ اللي تلاقيتو فيه باش يبان شحال وانتوما مع بعض")}</span><button class="btn" data-act="dates">${T("زيد")}</button></div>`);
   const mine = `<div class="card mine"><h2>${T("أنا اليوم")}</h2>
@@ -497,6 +501,9 @@ const petImg = p => PET_IMG[String(p.data.name || '').trim().toLowerCase()] || p
 const pcId = (pid, k, day = todayISO()) => `pcare:${pid}:${day}:${k}`;
 const petTasks = p => PCARE.filter(([k]) => !(p.data.off || []).includes(k));
 const petPending = p => petTasks(p).filter(([k]) => !get(pcId(p.id, k)) && (k !== 'pm' || new Date().getHours() >= 15));
+const petWho = () => settings().petWho || ((all('pet')[0] || { data: {} }).data.carer) || herId() || 'both';
+const petOn = () => settings().petOn !== false;
+const petMine = () => petOn() && (petWho() === 'both' || petWho() === ME());
 const petAge = p => p.data.born ? durText(p.data.born, 'ym') : '';
 function petBdayIn(p) {
   if (!p.data.born) return -1; const b = dayStart(p.data.born), t = today();
@@ -508,7 +515,11 @@ function petsScr() {
   const wk = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - i); return isoDay(d); });
   const count = u => all('pcare').filter(x => x.data.by === u && wk.includes(x.data.day)).length;
   const quick = [['Mishmish', 'cat', st.wedding || '', '2025-06'], ['Snowy', 'cat', '2026-10-23', '2026-11']].filter(q => !ps.some(p => String(p.data.name).toLowerCase() === q[0].toLowerCase()));
-  return `<div class="pet-grid">${ps.map(p => { const bd = petBdayIn(p), img = petImg(p), pend = petPending(p);
+  const w = petWho(), who = [v, o].filter(Boolean);
+  const assign = ps.length ? `<div class="card petwho"><div class="row between"><h3>🧺 ${T("شكون كيتهلا فيهم؟")}</h3><button class="tog ${petOn() ? 'on' : ''}" data-petontog="1" aria-label="${T("تذكيرات الحيوانات")}"><i></i></button></div>
+    <div class="seg" style="margin-top:8px">${[...who.map(u => [u, esc(nm(u))]), ['both', T("بجوج")]].map(([k, l]) => `<button type="button" class="${w === k ? 'on' : ''}" data-petwho="${k}">${l}</button>`).join('')}</div>
+    <p class="muted" style="margin:8px 0 0;font-size:12.5px">${!petOn() ? T("التذكيرات ديال الحيوانات طافيين.") : w === 'both' ? T("بجوج كيوصلكم التذكير ديال الماكلة.") : T(g(w, "{0} هو اللي كيوصلو التذكير، والآخر كيجيه غير اقتراح خفيف إلا بغا يعاون.", "{0} هي اللي كيوصلها التذكير، والآخر كيجيه غير اقتراح خفيف إلا بغا يعاون."), esc(nm(w)))}</p></div>` : '';
+  return `${assign}<div class="pet-grid">${ps.map(p => { const bd = petBdayIn(p), img = petImg(p), pend = petPending(p);
     const open = false;
     return `<div class="card pet ${open ? 'open' : ''}">
       <button type="button" class="row pet-head" data-petopen="${p.id}">${img ? `<img class="pet-img" src="${esc(img)}" alt="">` : `<span class="pet-emo">${petEmo(p)}</span>`}
@@ -806,7 +817,7 @@ function petForm(p) {
     <div class="muted" style="font-size:13px">${T("المهام ديال كل نهار:")}</div>
     <div class="chips">${PCARE.map(([k, ic, l]) => `<label class="chip ${(d.off || []).includes(k) ? '' : 'on'}"><input type="checkbox" name="t_${k}" ${(d.off || []).includes(k) ? '' : 'checked'} hidden>${ic} ${T(l)}</label>`).join('')}</div>
     ${p ? `<button type="button" class="del" data-petdel="${p.id}">${T("مسح")}</button>` : ''}`,
-    f => { const off = PCARE.map(x => x[0]).filter(k => !f['t_' + k]); put('pet', { ...d, name: f.name.trim(), sp: f.sp, born: f.born, got: f.got, off }, p ? { id: p.id } : {}); }, p ? T("حفظ") : T("زيد"));
+    f => { const off = PCARE.map(x => x[0]).filter(k => !f['t_' + k]); put('pet', { ...d, name: f.name.trim(), sp: f.sp, born: f.born, got: f.got, off, carer: (p && p.data.carer) || petWho() }, p ? { id: p.id } : {}); }, p ? T("حفظ") : T("زيد"));
   bg.querySelectorAll('.chips label.chip').forEach(l => l.querySelector('input').addEventListener('change', e => l.classList.toggle('on', e.target.checked)));
   const dl = bg.querySelector('[data-petdel]'); if (dl) dl.onclick = () => { del(p.id); close(); render(); };
 }
@@ -1644,6 +1655,9 @@ function v3Handle(d) {
   if (d.act === 'sdqadd') { sheet(`<h2>💍 ${T("جزء من الصداق")}</h2><label>${T("شحال (درهم)")}<input name="a" type="number" inputmode="decimal" required></label><label>${T("التاريخ")}<input type="date" name="date" value="${todayISO()}"></label><label>${T("ملاحظة (اختيارية)")}<input name="n"></label>`,
       f => { if (!(+f.a > 0)) return false; put('sdq', { a: +f.a, date: f.date || todayISO(), n: f.n, st: 'wait', at: Date.now() }); notifyPartner(() => `💍 ${T(g(v, "{0} عطاك {1} درهم. واش تحسبيها من الصداق؟", "{0} عطاتك {1} درهم. واش تحسبيها من الصداق؟"), nm(v), fmtN(f.a))}`); toast(T("وصل ل{0}، كتسنى تقبل", nm(o))); }, T("صيفط")); return 'stop'; }
   if (d.act === 'donate') { donatePop(); return 'stop'; }
+  if (d.petwho) { put('settings', { petWho: d.petwho }, { id: 'settings' }); all('pet').forEach(p => put('pet', { carer: d.petwho }, { id: p.id })); if (o && d.petwho === o) notifyPartner(() => `🐾 ${T(g(o, "{0} خلاك نتا اللي تتهلا فالحيوانات", "{0} خلاك نتي اللي تتهلاي فالحيوانات"), nm(v))}`); return true; }
+  if (d.petontog) { put('settings', { petOn: !petOn() }, { id: 'settings' }); return true; }
+  if (d.petsug) { DB.meta.petSug = todayISO(); save(); return true; }
   if (d.setsub !== undefined) { S.setSub = S.setSub === d.setsub ? '' : d.setsub; return true; }
   if (d.thm) { setTheme(d.thm); return true; }
   if (d.icon) { DB.meta.icon = d.icon; save(); splash(); return true; }
