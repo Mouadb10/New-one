@@ -1737,9 +1737,13 @@ function iconCard() {
     <button class="btn ghost full" style="margin-top:10px" data-act="splash">▶ ${T("شوف الشاشة ديال البداية")}</button></div>`;
 }
 function splash() {
-  const L = document.createElement('div'); L.className = 'splash';
-  L.innerHTML = `<span class="spk"></span><span class="sp-ic">${iconSvg(DB.meta.icon || 'r')}</span><div class="sp-nm">${T("حب")}</div><div class="sp-tg">${ME() && !slogOn() ? T("ديالنا بجوج ❤") : '﴿وَجَعَلَ بَيْنَكُمْ مَوَدَّةً وَرَحْمَةً﴾<small>' + T("الروم: 21") + '</small>'}</div><div class="sp-dots"><i></i><i></i><i></i></div>`;
-  document.body.appendChild(L); setTimeout(() => L.classList.add('out'), 1700); setTimeout(() => L.remove(), 2200);
+  // same splash as ميقات and دين (brand/splash/shared-splash.css), حب colours + interlocking rings
+  const L = document.createElement('div'); L.className = 'hsp'; L.setAttribute('aria-hidden', 'true');
+  const verse = !(ME() && !slogOn());
+  L.innerHTML = `<svg class="sp-ring" viewBox="0 0 100 100"><path d="M20,20h60v60h-60zM50,7.6L92.4,50L50,92.4L7.6,50z" fill="none" stroke="#E9B949" stroke-opacity=".4" stroke-width=".5"/><path d="M30,30h40v40h-40zM50,21.7L78.3,50L50,78.3L21.7,50z" fill="none" stroke="#E9B949" stroke-opacity=".25" stroke-width=".4"/></svg>
+  <div class="sp-in"><svg class="sp-mk" viewBox="0 0 100 100"><circle class="sp-r2" cx="39" cy="61" r="19" fill="none" stroke="#FBF3E0" stroke-width="6" opacity=".55"/><g class="sp-r1"><circle cx="60" cy="59" r="19" fill="none" stroke="#FBF3E0" stroke-width="7"/><path d="M54.5 41.5 57 36h6l2.5 5.5z" fill="#FBF3E0"/></g><polygon class="sp-star" points="60,20 62.55,22.85 66.36,22.64 66.15,26.45 69,29 66.15,31.55 66.36,35.36 62.55,35.15 60,38 57.45,35.15 53.64,35.36 53.85,31.55 51,29 53.85,26.45 53.64,22.64 57.45,22.85" fill="#E9B949"/></svg>
+  <b>${T("حب")}</b>${verse ? `<small>﴿وَجَعَلَ بَيْنَكُمْ مَوَدَّةً وَرَحْمَةً﴾</small><em>${T("الروم: 21")}</em>` : `<small>${T("ديالنا بجوج")}</small>`}<span class="sp-dots"><i></i><i></i><i></i></span></div>`;
+  document.body.appendChild(L); setTimeout(() => L.classList.add('out'), 2400); setTimeout(() => L.remove(), 2900);
 }
 // ---------- clicks / changes ----------
 function v3Handle(d) {
