@@ -702,3 +702,4 @@ h3{font-size:19px}.tile b{font-size:18px}
 .chip.on,.seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:700}
 .nas-t{font-family:var(--f-quran)}
 h2,h3,.card h3,.tile b{font-weight:600}h3{font-size:16.5px}.tile b{font-size:15.5px}.dsh h3{font-size:21px}.sp-nm{font-size:40px}.sp-tg{font-family:var(--f-quran)}
+.mtile .cap{color:#fff;font:inherit;width:auto}
