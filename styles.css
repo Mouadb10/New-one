@@ -735,3 +735,11 @@ h2 .li,.h2-bl .li{color:var(--accent);width:22px;height:22px;vertical-align:-4px
 .chips .chip::after{content:'';margin-inline-start:auto;flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line)}
 .chips .chip.on,.chips .chip.pon{background:var(--accent-soft);color:var(--ink)}
 .chips .chip.on::after,.chips .chip.pon::after{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 3px var(--card)}
+
+/* autocomplete list under a field */
+.acl{position:fixed;z-index:400;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:var(--shadow);overflow:hidden;min-width:160px}
+.acl button{border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:start;padding:11px 14px;font:inherit;font-size:14px}
+.acl button:last-child{border-bottom:0}
+/* progress bars: solid gold, no gradient (Mouad 2026-12-05) */
+.lbar i,.sdq-bar i,.bar i,.qz-bar i{background:#E9B949!important}
+.lbar,.bar{background:#F4EAD0}

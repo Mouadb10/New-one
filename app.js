@@ -2318,21 +2318,38 @@ if (DB.meta.pin) lockScreen('check');
 splash();
 })();
 
-// name/title fields suggest what was typed before (Mouad: "ktb Ba → baba")
+// name/title fields suggest what was typed before (Mouad: "Ba" or "ba" → بابا). Shown as a vertical list under the field.
 const AC_K = 'hna-ac';
+const acE = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const acAll = () => { try { return JSON.parse(localStorage.getItem(AC_K) || '{}'); } catch (e) { return {}; } };
 const acSeed = id => { try {
   const k = { 'shop-in': 'shop', 'meal-t': 'meal', 'pl-n': 'place' }[id];
-  return k ? all(k).map(x => x.data.t || x.data.name || x.data.title).filter(Boolean) : [];
+  return k && typeof all === 'function' ? all(k).map(x => x.data.t || x.data.name || x.data.title).filter(Boolean) : [];
 } catch (e) { return []; } };
-document.addEventListener('focusin', e => {
-  const i = e.target; if (!(i instanceof HTMLInputElement) || !i.id || (i.type && i.type !== 'text' && i.type !== 'search')) return;
-  const vals = [...new Set([...(acAll()[i.id] || []), ...acSeed(i.id)])].slice(0, 60); if (!vals.length) return;
-  let dl = document.getElementById('ac-' + i.id); if (!dl) { dl = document.createElement('datalist'); dl.id = 'ac-' + i.id; document.body.appendChild(dl); }
-  dl.innerHTML = vals.map(v => `<option value="${esc(v)}"></option>`).join(''); i.setAttribute('list', dl.id); i.setAttribute('autocomplete', 'off');
-});
+const AC_TR = { 'ا': 'a', 'أ': 'a', 'إ': 'i', 'آ': 'a', 'ب': 'b', 'ت': 't', 'ث': 't', 'ج': 'j', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'd', 'ر': 'r', 'ز': 'z', 'س': 's', 'ش': 'ch', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'd', 'ع': 'a', 'غ': 'gh', 'ف': 'f', 'ق': 'k', 'ك': 'k', 'ڭ': 'g', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ه': 'h', 'ة': 'a', 'و': 'w', 'ي': 'y', 'ى': 'a', 'ئ': 'y', 'ؤ': 'w', 'ء': '' };
+// consonant skeleton so "ba", "Ba", "بـ" all match "بابا"
+const acSk = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ًͯ-ْـ]/g, '')
+  .replace(/[؀-ۿ]/g, c => AC_TR[c] ?? '').replace(/sh/g, 'ch').replace(/ou/g, 'w').replace(/9/g, 'k').replace(/q/g, 'k').replace(/7/g, 'h').replace(/5/g, 'kh').replace(/8/g, 'gh').replace(/[23]/g, 'a').replace(/[^a-z]/g, '').replace(/[aeiouwy]/g, '');
+const acOk = i => i instanceof HTMLInputElement && i.id && (!i.type || i.type === 'text' || i.type === 'search') && !/code|sig/.test(i.id);
+const acClose = () => document.querySelectorAll('.acl').forEach(x => x.remove());
+const acShow = i => {
+  acClose(); const q = i.value.trim(); if (!q) return;
+  const vals = [...new Set([...(acAll()[i.id] || []), ...acSeed(i.id)])];
+  const ql = q.toLowerCase(), qs = acSk(q);
+  const hit = vals.filter(v => v.toLowerCase() !== ql && (v.toLowerCase().startsWith(ql) || (qs && acSk(v).startsWith(qs)))).slice(0, 5);
+  if (!hit.length) return;
+  const box = document.createElement('div'); box.className = 'acl';
+  box.innerHTML = hit.map(v => `<button type="button" data-acv="${acE(v)}">${acE(v)}</button>`).join('');
+  box.addEventListener('pointerdown', e => { const b = e.target.closest('[data-acv]'); if (!b) return; e.preventDefault(); e.stopPropagation();
+    i.value = b.dataset.acv; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); acClose(); });
+  box.addEventListener('click', e => e.stopPropagation());
+  const r = i.getBoundingClientRect(); Object.assign(box.style, { left: r.left + 'px', top: (r.bottom + 6) + 'px', width: r.width + 'px' }); document.body.appendChild(box);
+};
+document.addEventListener('input', e => { if (acOk(e.target)) { e.target.setAttribute('autocomplete', 'off'); acShow(e.target); } });
+window.addEventListener('scroll', () => acClose(), true);
+document.addEventListener('focusout', e => { if (acOk(e.target)) setTimeout(acClose, 180); });
 document.addEventListener('change', e => {
-  const i = e.target; if (!(i instanceof HTMLInputElement) || !i.id || (i.type && i.type !== 'text' && i.type !== 'search')) return;
-  const v = i.value.trim(); if (!v || v.length > 60 || /code|sig/.test(i.id)) return;
+  const i = e.target; if (!acOk(i)) return;
+  const v = i.value.trim(); if (!v || v.length > 60) return;
   try { const a = acAll(); a[i.id] = [v, ...(a[i.id] || []).filter(x => x !== v)].slice(0, 40); localStorage.setItem(AC_K, JSON.stringify(a)); } catch (er) {}
 });
