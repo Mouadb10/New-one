@@ -6,7 +6,7 @@
   --pill:#2B2427; --pill-ink:#FFFFFF;
   --gold:#B57A12; --gold-soft:#FAEFD8; --her:#C2185B; --her-soft:#FCE4EE; --ok:#2F7D4F; --ok-soft:#E0F2E7;
   --shadow:0 10px 30px -14px rgba(120,30,50,.22);
-  --f-body:"IBM Plex Sans Arabic","Rubik",Tahoma,system-ui,sans-serif;--f-head:"Amiri",serif;
+  --f-body:"Readex Pro","Rubik",Tahoma,system-ui,sans-serif;--f-head:"Readex Pro","Rubik",Tahoma,sans-serif;--f-quran:"Amiri",serif;
   --f-disp:"Rubik",Tahoma,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -700,3 +700,5 @@ h3{font-size:19px}.tile b{font-size:18px}
 :root[data-theme="dark"] .btn:not(.ghost){background:#E9B949;color:#14201B}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn:not(.ghost){background:#E9B949;color:#14201B}}
 .chip.on,.seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.nas-t{font-family:var(--f-quran)}
+h2,h3,.card h3,.tile b{font-weight:600}h3{font-size:16.5px}.tile b{font-size:15.5px}.dsh h3{font-size:21px}.sp-nm{font-size:40px}.sp-tg{font-family:var(--f-quran)}
