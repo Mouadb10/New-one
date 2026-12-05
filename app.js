@@ -6,13 +6,14 @@
 
 // ---------- language ----------
 // Darija is the source text; window.HNA_I18N holds the Arabic (ar) and English (en) versions keyed by the Darija string.
-const LANGS = [['dar', 'الدارجة'], ['ar', 'العربية'], ['en', 'English']];
+const LANGS = [['dar', 'الدارجة'], ['ar', 'العربية'], ['fr', 'Français'], ['en', 'English']];
+const LTR = () => LANG === 'en' || LANG === 'fr';
 let LANG = 'dar';
 try { LANG = localStorage.getItem('hna.lang') || 'dar'; } catch (e) { /* default */ }
 const I18N = window.HNA_I18N || {};
 const T = (s, ...a) => { let r = LANG !== 'dar' && I18N[LANG] ? I18N[LANG][s] : null; if (r == null) r = s; return a.length ? r.replace(/\{(\d)\}/g, (_, i) => a[i]) : r; };
-const LOC = () => LANG === 'en' ? 'en-GB' : 'ar-MA';
-function applyLang() { document.documentElement.lang = LANG === 'en' ? 'en' : 'ar'; document.documentElement.dir = LANG === 'en' ? 'ltr' : 'rtl'; }
+const LOC = () => LANG === 'en' ? 'en-GB' : LANG === 'fr' ? 'fr-FR' : 'ar-MA';
+function applyLang() { document.documentElement.lang = LTR() ? LANG : 'ar'; document.documentElement.dir = LTR() ? 'ltr' : 'rtl'; }
 function withLang(l, fn) { const p = LANG; LANG = l || 'dar'; try { return fn(); } finally { LANG = p; } }
 applyLang();
 
@@ -169,6 +170,7 @@ function seedDemo() {
   add('A', 'settings', { start: '2020', khetba: '2023-06-15', wedding: '2024-08-02', fmt: 'ym' }, { id: 'settings' });
   add('A', 'profile', { bday: '1997-09-21', mood: 'فرحان', now: 'مشغول فالخدمة', nowAt: '14:20', note: 'ما تنساش تشربي الما 😄', adhkar: { sabah: true, masa: true } }, { id: 'profile:A' });
   { const d = new Date(); d.setDate(d.getDate() - 1); add('B', 'per', { start: isoDay(d) }, { id: 'per:demo1' }); const d0 = new Date(d); d0.setDate(d0.getDate() - 28); add('B', 'per', { start: isoDay(d0), end: isoDay(new Date(d0.getTime() + 4 * 864e5)) }, { id: 'per:demo0' }); }
+  add('A', 'pet', { name: 'Mishmish', sp: 'cat', born: '2024-03-10', got: '2024-08', off: [], carer: 'B' }, { id: 'pet:mish' }); add('B', 'pet', { name: 'Snowy', sp: 'cat', got: '2026-10', off: [], carer: 'B' }, { id: 'pet:snowy' });
   add('B', 'perreq', { t: 'بوطة ديال الما السخون', at: Date.now() - 6e5, day: isoDay(new Date()) }, { id: 'perreq:demo' });
   add('A', 'sdq', { a: 3000, date: '2025-03-12', st: 'ok', at: 1 }, { id: 'sdq:1' }); add('A', 'sdq', { a: 1500, date: '2026-11-03', st: 'ok', at: 2 }, { id: 'sdq:2' }); add('A', 'sdq', { a: 500, date: '2026-11-20', st: 'gift', at: 3 }, { id: 'sdq:3' }); add('A', 'sdq', { a: 1000, date: isoDay(new Date()), st: 'wait', at: Date.now() }, { id: 'sdq:4' });
   add('B', 'profile', { bday: '1999-02-14', mood: 'مريض شوية', now: 'مشتاق ليك', nowAt: '15:05', note: 'صباح الخير، الله يعطيك الصحة فالخدمة اليوم ❤', adhkar: { sabah: true } }, { id: 'profile:B' });
@@ -229,12 +231,68 @@ const ICONS = {
   story: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M9 8h6"/>',
   us: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>'
 };
+
+// ---------- line icons (same stroke style as the tab bar), used instead of emoji in the UI ----------
+const EI_P = {
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
+  paw: '<circle cx="5.5" cy="10" r="2"/><circle cx="9.5" cy="5.5" r="2"/><circle cx="14.5" cy="5.5" r="2"/><circle cx="18.5" cy="10" r="2"/><path d="M12 12c-3 0-6 4.5-6 6.5S8 21 12 19.5 18 20.5 18 18.5 15 12 12 12z"/>',
+  chat: '<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.3A8.4 8.4 0 1 1 21 11.5z"/>',
+  jar: '<path d="M7 3h10v3H7z"/><path d="M6 6h12v3a3 3 0 0 1 1 2.2V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7.8A3 3 0 0 1 6 9z"/><path d="M12 12.5c-1-1.2-3-.6-3 1 0 1.7 3 3.3 3 3.3s3-1.6 3-3.3c0-1.6-2-2.2-3-1z"/>',
+  wallet: '<path d="M4 7a2 2 0 0 1 2-2h12v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M16 13.5h2"/>',
+  map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8S10 3 7.5 4.5 9 8 12 8zM12 8s2-5 4.5-3.5S15 8 12 8z"/>',
+  dua: '<path d="M7 21v-6.5L4.5 9.8a1.6 1.6 0 0 1 2.8-1.5L9.5 12V4.5a1.5 1.5 0 0 1 3 0V12M17 21v-6.5l2.5-4.7a1.6 1.6 0 0 0-2.8-1.5L14.5 12V6.5a1.5 1.5 0 0 0-2-1.4"/>',
+  couple: '<circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M3 20c0-3 2.2-5.5 5-5.5s5 2.5 5 5.5M13.5 15c.9-.6 1.9-1 3-1 2.5 0 4.5 2.2 4.5 5"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  check: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
+  party: '<path d="M4 20l4.5-12L16 15.5z"/><path d="M14 4v2M19 6l-1.5 1.5M20 11h-2M11 5l.5 1.5M17 10l1-.5"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  hearts: '<path d="M9.5 18S3 14.2 3 9.3a3.5 3.5 0 0 1 6.5-1.8 3.5 3.5 0 0 1 6.5 1.8"/><path d="M15.5 21s-5-3-5-6.7a2.6 2.6 0 0 1 5-1.2 2.6 2.6 0 0 1 5 1.2c0 3.7-5 6.7-5 6.7z"/>',
+  cart: '<path d="M3 4h2.5l2.2 10.5h10.6L20.5 7H6.4"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
+  pot: '<path d="M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M2 10h20M9 6.5c0-1 1-1 1-2M14 6.5c0-1 1-1 1-2"/>',
+  letter: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',
+  flower: '<circle cx="12" cy="10" r="2.2"/><path d="M12 7.8c-1.5-3.8 3.6-3.8 2.1 0M14.2 9.3c3.6-1.6 4.4 3.3.5 2.6M13.6 12c1.6 3.4-2.9 4.5-2.3.6M10.4 12.3c-2.9 2.4-5.2-1.9-1.4-2.6M9.8 9.4C6.2 8 8.4 3.6 10.5 7.6"/><path d="M12 12.5V21M12 17c1.6-2 3.5-2 4.5-1.5"/>',
+  ring: '<circle cx="12" cy="14.5" r="6"/><path d="M9.5 5.5 12 3l2.5 2.5L12 8.3z"/>',
+  alarm: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M4 4.5 6.5 2.5M20 4.5 17.5 2.5"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+  lock: '<rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-.9.7-1.7 1.7-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+  theme: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/>',
+  lang: '<path d="M4 5h9M8.5 3v2M6 5c.8 3.5 3.2 6 6 7.5M11 5c-.8 3.5-3.5 6.5-7 8"/><path d="m13 21 4-9 4 9M14.5 18h5"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  book: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5V20"/>',
+  spark: '<path d="M12 3c.6 4.4 2.6 6.4 7 7-4.4.6-6.4 2.6-7 7-.6-4.4-2.6-6.4-7-7 4.4-.6 6.4-2.6 7-7z"/><path d="M19 16c.2 1.6 1 2.4 2.5 2.5-1.6.2-2.3 1-2.5 2.5-.2-1.6-1-2.3-2.5-2.5 1.6-.2 2.3-1 2.5-2.5z"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>',
+  trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5M12 14v3.5M8 21h8M9.5 21l.5-3.5h4l.5 3.5"/>',
+  thanks: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M9 11.5h2.5l1.5-2 1.5 2"/>',
+  zap: '<path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z"/>',
+  note: '<path d="M14.5 3.5H6.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8.5z"/><path d="M14.5 3.5v5h5M8.5 13h7M8.5 16.5h4.5"/>',
+  bowl: '<path d="M3.5 11h17a8.5 8.5 0 0 1-17 0z"/><path d="M8 20.5h8M9 7.5c0-1.5 1.5-1.5 1.5-3M13.5 7.5c0-1.5 1.5-1.5 1.5-3"/>',
+  meat: '<path d="M15.5 4.5a5 5 0 0 1 2.8 8.5c-2 2-5 1.5-6.5 3l-2 2"/><path d="M15.5 4.5a5 5 0 0 0-5.7 6.4c.4 1.4-.5 2.6-1.5 3.6"/><path d="m6 16 2 2M4.5 19.5a1.6 1.6 0 1 0 2.3-2.3 1.6 1.6 0 1 0-2.3 2.3z"/>',
+  drop: '<path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5z"/>',
+  litter: '<path d="M4 10h16l-1.5 9.5a1.5 1.5 0 0 1-1.5 1.3H7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M8 10 9.5 4h5L16 10M9.5 14.5h5"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  house: '<path d="M3 11l9-7 9 7"/><path d="M5 10v9h14v-9"/><path d="M10 19v-5h4v5"/>',
+  basket: '<path d="M3 10h18l-2 9.5a1.5 1.5 0 0 1-1.5 1.2h-11A1.5 1.5 0 0 1 5 19.5z"/><path d="M7.5 10 11 4M16.5 10 13 4M9 14v3M12 14v3M15 14v3"/>',
+  chart: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  coin: '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2 0 2.8 5 1.5 5 4.3 0 1.2-1 2.2-2.5 2.2-1.2 0-2.2-.6-2.6-1.6M12 6v1.5M12 16.5V18"/>'
+};
+const EI_MAP = { '🌙': 'moon', '🐾': 'paw', '🗣️': 'chat', '🫙': 'jar', '💰': 'wallet', '🗺️': 'map', '📅': 'cal', '🎯': 'target', '📸': 'camera', '🎁': 'gift', '🤲': 'dua',
+  '💑': 'couple', '⚙️': 'gear', '✅': 'check', '🎉': 'party', '❤️': 'heart', '❤': 'heart', '💞': 'hearts', '💘': 'heart', '💐': 'flower', '🤝': 'couple', '🛒': 'cart', '🍲': 'pot', '📮': 'letter', '🌸': 'flower', '💍': 'ring',
+  '⏰': 'alarm', '👤': 'user', '🔒': 'lock', '🎨': 'palette', '🌗': 'theme', '🔤': 'lang', '🔔': 'bell', '📖': 'book', '✨': 'spark', '💬': 'chat', 'ℹ️': 'info', '🏆': 'trophy',
+  '🙏': 'thanks', '⚡': 'zap', '📝': 'note', '🍽️': 'bowl', '🍗': 'meat', '💧': 'drop', '💩': 'litter', '💡': 'bulb', '🏠': 'house', '🧺': 'basket', '📊': 'chart', '📱': 'phone', '💸': 'coin' };
+const eiHead = h => h.replace(/(<h[23][^>]*>|<span class="h2-bl">)\s*([\p{Extended_Pictographic}][\uFE0F\u200D\p{Extended_Pictographic}]*)\s*/gu, (m, t, e) => EI_MAP[e] || EI_MAP[e.replace(/\uFE0F/g, '')] ? t + ei(EI_MAP[e] ? e : e.replace(/\uFE0F/g, '')) + ' ' : m);
+const ei = e => { const k = EI_MAP[String(e || '').trim()]; return k ? `<svg class="li" viewBox="0 0 24 24" aria-hidden="true">${EI_P[k]}</svg>` : e; };
 const GLOGO = '<svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 const IMG = window.HNA_IMG || { him: 'img/him.webp', her: 'img/her.webp', himFace: 'img/him-face.webp', herFace: 'img/her-face.webp', us: 'img/us.webp', herPets: 'img/her-pets.webp', himPets: 'img/him-pets.webp' };
 const face = id => fem(id) ? IMG.herFace : IMG.himFace;
 const body = id => fem(id) ? IMG.her : IMG.him;
-const plT = (n, one, few) => (LANG === 'en' ? n !== 1 : n > 1 && n < 11) ? T(few, n) : T(one, n);
-const ONE = { y: ['عام', 'سنة', '1 year'], m: ['شهر', 'شهر', '1 month'], d: ['نهار', 'يوم', '1 day'] }, one = k => ONE[k][LANG === 'ar' ? 1 : LANG === 'en' ? 2 : 0];
+const plT = (n, one, few) => (LANG === 'en' ? n !== 1 : LANG === 'fr' ? n > 1 : n > 1 && n < 11) ? T(few, n) : T(one, n);
+const ONE = { y: ['عام', 'سنة', '1 year', '1 an'], m: ['شهر', 'شهر', '1 month', '1 mois'], d: ['نهار', 'يوم', '1 day', '1 jour'] }, one = k => ONE[k][LANG === 'ar' ? 1 : LANG === 'en' ? 2 : LANG === 'fr' ? 3 : 0];
 const yrsT = n => n === 1 ? one('y') : n === 2 ? T("عامين") : plT(n, "{0} عام", "{0} سنين"), mosT = n => n === 1 ? one('m') : n === 2 ? T("شهرين") : plT(n, "{0} شهر", "{0} شهور"), dysT = n => n === 1 ? one('d') : n === 2 ? T("يومين") : plT(n, "{0} يوم", "{0} يام");
 // how long since a date, as years / months / days depending on the chosen format
 function durText(date, fmt) {
@@ -243,7 +301,7 @@ function durText(date, fmt) {
   if (s.m && (f !== 'y' || !s.y)) p.push(mosT(s.m));
   if (s.d && (f === 'ymd' || (!s.y && !s.m))) p.push(dysT(s.d));
   if (!p.length) return s.yo ? T("هاد العام") : T("اليوم");
-  return p.join(LANG === 'en' ? ', ' : ' و');
+  return p.join(LTR() ? ', ' : ' و');
 }
 const counters = st => [[T("من التعارف"), st.start, '🤝'], [T("من الخطبة"), st.khetba, '💍'], [T("من الزواج"), st.wedding, '❤️']].filter(c => c[1]);
 function togetherText(st) {
@@ -314,8 +372,8 @@ const tabOf = () => S.tab === 'rem' ? 'house' : S.tab === 'mem' ? 'story' : S.ta
 // ---------- screens ----------
 function home() {
   const v = ME(), o = PARTNER(), st = settings(), pv = profile(v), po = o ? profile(o) : {};
-  const arr = LANG === 'en' ? '›' : '‹';
-  const card = (ic, title, sub, attrs, extra = '') => `<button class="card playbtn" ${attrs}><span class="pi">${ic}</span><span class="pt"><b>${title}</b>${sub ? `<span class="muted">${sub}</span>` : ''}</span>${extra}<span class="pa">${arr}</span></button>`;
+  const arr = LTR() ? '›' : '‹';
+  const card = (ic, title, sub, attrs, extra = '') => `<button class="card playbtn" ${attrs}><span class="pi">${ei(ic)}</span><span class="pt"><b>${title}</b>${sub ? `<span class="muted">${sub}</span>` : ''}</span>${extra}<span class="pa">${arr}</span></button>`;
   let hero = '';
   // hero: partner's note + mood, partner chibi with the pets at the feet, love bar at the bottom
   if (o) {
@@ -360,7 +418,7 @@ function home() {
       if (n === 1) parts.push(card(ic, `${esc(name)} · ${T("غدا")}`, k === 'sess' ? T("{0} مواضيع مقيدين · التقرير واجد", all('topic').filter(x => x.data.sess >= sessDate() && !x.data.d).length) : T("فكرو فين غادي تمشيو"), 'data-go2="us:sunday"'));
       else if (n === 0) { const d = sx(k);
         parts.push(d ? `<div class="card sxdone">${ic} ${esc(name)} · ${d.data.st === 'done' ? T("درناها ✓") : T("لغيناها")}</div>` :
-          `<div class="card sxcard"><div class="row" style="gap:10px"><span class="pi">${ic}</span><div style="flex:1"><b>${esc(name)} · ${T("اليوم")}</b><div class="muted" style="font-size:13px">${T("قولو ليا واش درتوها")}</div></div><button class="iconb" data-go2="us:sunday" aria-label="›">${arr}</button></div>
+          `<div class="card sxcard"><div class="row" style="gap:10px"><span class="pi">${ei(ic)}</span><div style="flex:1"><b>${esc(name)} · ${T("اليوم")}</b><div class="muted" style="font-size:13px">${T("قولو ليا واش درتوها")}</div></div><button class="iconb" data-go2="us:sunday" aria-label="›">${arr}</button></div>
           <div class="row" style="gap:8px;margin-top:10px"><button class="btn" style="flex:1" data-sx="${k}|done">✓ ${T("درناها")}</button><button class="btn ghost" style="flex:1" data-sx="${k}|off">✕ ${T("لغيناها")}</button></div></div>`); }
     });
     const did = partnerDidToday();
@@ -376,7 +434,7 @@ function home() {
   const mt = o ? myTasks() : [];
   if (mt.length) parts.push(card('✅', T("عندك {0} مهام", mt.length), esc(mt.slice(0, 2).map(x => x.data.t).join('، ')), 'data-go2="rem:tasks"', `<span class="pn num">${mt.length}</span>`));
   { const pp = pets().map(p => [p, petPending(p)]).filter(x => x[1].length);
-    const pl = pp.map(([p, t]) => esc(p.data.name) + ' ' + t.map(x => x[1]).join('')).join(' · ');
+    const pl = pp.map(([p, t]) => esc(p.data.name) + ' ' + t.map(x => ei(x[1])).join('')).join(' · ');
     if (pp.length && petMine()) parts.push(card('🐾', T("الحيوانات محتاجين"), pl, 'data-go2="us:pets"'));
     else if (pp.length && petOn() && DB.meta.petSug !== todayISO() && new Date().getHours() >= 12) { const w = petWho();
       parts.push(`<div class="card petsug row" style="gap:10px"><span style="font-size:24px">💡</span><div style="flex:1;min-width:0"><b>${T(g(ME(), "بغيتي تعاون {0} اليوم؟", "بغيتي تعاوني {0} اليوم؟"), esc(nm(w)))}</b><div class="muted" style="font-size:12.5px">${T(g(ME(), "الحيوانات مكلفة بيهم {0}، ولكن تقدر تتهلا فيهم نتا اليوم", "الحيوانات مكلفة بيهم {0}، ولكن تقدري تتهلاي فيهم نتي اليوم"), esc(nm(w)))}: ${pl}</div>
@@ -393,9 +451,9 @@ function home() {
     <div class="ans"><div class="a"><b>${esc(nm(v))}</b><br>${mineA ? esc(mineA.data.a) : T("<button class=\"btn\" data-act=\"answer\" style=\"padding:7px 16px;margin-top:6px\">جاوب</button>")}</div>
     <div class="a ${mineA ? '' : 'blur'}"><b>${o ? esc(nm(o)) : T("الشريك")}</b><br>${theirA ? (mineA ? esc(theirA.data.a) : T("مخبي حتى تجاوب")) : T("مازال ما جاوب")}</div></div>
     ${!mineA && theirA ? T("<p class=\"muted\" style=\"margin:8px 0 0\">الجواب ديال الشريك كيبان غير ملي تجاوب نتا.</p>") : ''}</div>`;
-  const qa = `<div class="qa4">${[['sig', '⚡', 'إشارة'], ['thank', '🙏', 'شكر'], ['req', '📝', 'طلب'], ['mem', '📸', 'ذكرى']].map(([k, ic, l]) => `<button data-qa="${k}"><i>${ic}</i>${T(l)}</button>`).join('')}</div>`;
+  const qa = `<div class="qa4">${[['sig', '⚡', 'إشارة'], ['thank', '🙏', 'شكر'], ['req', '📝', 'طلب'], ['mem', '📸', 'ذكرى']].map(([k, ic, l]) => `<button data-qa="${k}"><i>${ei(ic)}</i>${T(l)}</button>`).join('')}</div>`;
   const shown = S.homeAll ? parts : parts.slice(0, 3), hid = parts.length - 3;
-  return hero + qa + shown.join('') + (hid > 0 ? `<button class="morebtn" data-act="homeall">${S.homeAll ? T("خبي") + ' ⌃' : T("+{0} حوايج أخرى", hid) + ' ⌄'}</button>` : '') + mine + qd;
+  return hero + qa + nasCard('home') + shown.join('') + (hid > 0 ? `<button class="morebtn" data-act="homeall">${S.homeAll ? T("خبي") + ' ⌃' : T("+{0} حوايج أخرى", hid) + ' ⌄'}</button>` : '') + mine + qd;
 }
 // all yearly occasions with days left: [title, days, icon]
 function upcomingOcc() {
@@ -516,7 +574,7 @@ function petsScr() {
   const count = u => all('pcare').filter(x => x.data.by === u && wk.includes(x.data.day)).length;
   const quick = [['Mishmish', 'cat', st.wedding || '', '2025-06'], ['Snowy', 'cat', '2026-10-23', '2026-11']].filter(q => !ps.some(p => String(p.data.name).toLowerCase() === q[0].toLowerCase()));
   const w = petWho(), who = [v, o].filter(Boolean);
-  const assign = ps.length ? `<div class="card petwho"><div class="row between"><h3>🧺 ${T("شكون كيتهلا فيهم؟")}</h3><button class="tog ${petOn() ? 'on' : ''}" data-petontog="1" aria-label="${T("تذكيرات الحيوانات")}"><i></i></button></div>
+  const assign = ps.length ? `<div class="card petwho"><div class="row between"><h3>${ei('🧺')} ${T("شكون كيتهلا فيهم؟")}</h3><button class="tog ${petOn() ? 'on' : ''}" data-petontog="1" aria-label="${T("تذكيرات الحيوانات")}"><i></i></button></div>
     <div class="seg" style="margin-top:8px">${[...who.map(u => [u, esc(nm(u))]), ['both', T("بجوج")]].map(([k, l]) => `<button type="button" class="${w === k ? 'on' : ''}" data-petwho="${k}">${l}</button>`).join('')}</div>
     <p class="muted" style="margin:8px 0 0;font-size:12.5px">${!petOn() ? T("التذكيرات ديال الحيوانات طافيين.") : w === 'both' ? T("بجوج كيوصلكم التذكير ديال الماكلة.") : T(g(w, "{0} هو اللي كيوصلو التذكير، والآخر كيجيه غير اقتراح خفيف إلا بغا يعاون.", "{0} هي اللي كيوصلها التذكير، والآخر كيجيه غير اقتراح خفيف إلا بغا يعاون."), esc(nm(w)))}</p></div>` : '';
   return `${assign}<div class="pet-grid">${ps.map(p => { const bd = petBdayIn(p), img = petImg(p), pend = petPending(p);
@@ -526,18 +584,18 @@ function petsScr() {
         <div style="flex:1;min-width:0"><h3 style="margin:0">${esc(p.data.name)}</h3>
           <div class="pet-stats">${p.data.born ? `<div class="ps age"><span>🎂 ${T("العمر")}</span><b>${petAge(p)}</b></div>` : ''}${p.data.got ? `<div class="ps with"><span>🏡 ${T("معانا")}</span><b>${durText(p.data.got.length === 7 ? p.data.got + '-01' : p.data.got, 'ym')}</b></div>` : ''}</div>
           ${bd === 0 ? `<span class="pill gold">🎂 ${T("عيد ميلادو اليوم!")}</span>` : bd > 0 && bd <= 30 ? `<span class="pill">🎂 ${T("عيد ميلادو بعد {0}", dysT(bd))}</span>` : ''}</div>
-        <span class="pet-need">${pend.length ? pend.map(x => x[1]).join('') : '✨'}<i>${open ? '⌃' : '⌄'}</i></span></button>
+        <span class="pet-need">${pend.length ? pend.map(x => ei(x[1])).join('') : '✨'}<i>${open ? '⌃' : '⌄'}</i></span></button>
     </div>`; }).join('')}</div>
     ${quick.length ? `<div class="card"><h3>🐾 ${T("زيد الحيوانات ديالكم")}</h3><div class="chips" style="margin-top:8px">${quick.map(q => `<button class="chip" data-petquick="${esc(q.join('|'))}">${q[1] === 'cat' ? '🐱' : '🐾'} ${esc(q[0])}</button>`).join('')}</div></div>` : ''}
     <button class="btn ghost full" data-act="addpet">${T("+ زيد حيوان")}</button>
-    ${ps.length && o ? `<div class="card"><h3>📊 ${T("شكون تهلا فيهم هاد السيمانة")}</h3><div class="row between" style="margin-top:8px"><span>${esc(nm(v))}</span><b class="num">${count(v)}</b></div><div class="row between"><span>${esc(nm(o))}</span><b class="num">${count(o)}</b></div></div>` : ''}`;
+    ${ps.length && o ? `<div class="card"><h3>${ei('📊')} ${T("شكون تهلا فيهم هاد السيمانة")}</h3><div class="row between" style="margin-top:8px"><span>${esc(nm(v))}</span><b class="num">${count(v)}</b></div><div class="row between"><span>${esc(nm(o))}</span><b class="num">${count(o)}</b></div></div>` : ''}`;
 }
 function petPopHtml(p) {
   const img = petImg(p), pend = petPending(p), bd = petBdayIn(p);
   return `${img ? `<img class="pp-img" src="${esc(img)}" alt="">` : `<div class="pop-big">${petEmo(p)}</div>`}<h2 style="margin:6px 0 2px;text-align:center">${esc(p.data.name)}</h2>
     <div class="pet-stats" style="justify-content:center">${p.data.born ? `<div class="ps age"><span>🎂 ${T("العمر")}</span><b>${petAge(p)}</b></div>` : ''}${p.data.got ? `<div class="ps with"><span>🏡 ${T("معانا")}</span><b>${durText(p.data.got.length === 7 ? p.data.got + '-01' : p.data.got, 'ym')}</b></div>` : ''}</div>
     ${bd === 0 ? `<div style="text-align:center;margin-top:6px"><span class="pill gold">🎂 ${T("عيد ميلادو اليوم!")}</span></div>` : ''}
-<div class="pc-grid">${petTasks(p).map(([k, ic, l]) => { const d = get(pcId(p.id, k)); return `<button class="pc ${d ? 'on' : ''}" data-pc="${p.id}|${k}"><span class="pc-ic">${ic}</span><span class="pc-l">${T(l)}</span>${d ? `<span class="pc-by">${esc(nm(d.data.by))} · ${new Date(d.data.at).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}</span>` : `<span class="pc-by">${T("مازال")}</span>`}</button>`; }).join('')}</div>
+<div class="pc-grid">${petTasks(p).map(([k, ic, l]) => { const d = get(pcId(p.id, k)); return `<button class="pc ${d ? 'on' : ''}" data-pc="${p.id}|${k}"><span class="pc-ic">${ei(ic)}</span><span class="pc-l">${T(l)}</span>${d ? `<span class="pc-by">${esc(nm(d.data.by))} · ${new Date(d.data.at).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}</span>` : `<span class="pc-by">${T("مازال")}</span>`}</button>`; }).join('')}</div>
       ${pend.length ? '' : `<div class="muted" style="text-align:center;margin-top:8px">✨ ${T("{0} مهني اليوم", esc(p.data.name))}</div>`}
       <button class="btn ghost full" style="margin-top:10px" data-petedit="${p.id}">✎ ${T("بدل المعلومات")}</button>
     <button type="button" class="btn ghost full" style="margin-top:8px" data-close>${T("سد")}</button>`;
@@ -921,7 +979,7 @@ function loveScr() {
   ${tt ? `<div class="card touch"><div class="muted" style="font-size:12.5px">${T("لمسة اليوم ل{0}", esc(nm(o)))}</div><b>${tt[0] === 'say' ? '💐 “' + esc(T(tt[1])) + '”' : '💡 ' + esc(T(tt[1]))}</b>
     <div class="row" style="gap:8px;margin-top:10px">${tt[0] === 'say' ? `<button class="btn" style="padding:7px 14px;font-size:13px" data-say="${esc(T(tt[1]))}">${T("شوف وصيفط ❤")}</button>` : `<button class="btn" style="padding:7px 14px;font-size:13px" data-dodid="${esc(tt[1])}">${T("درتها ✓")}</button>`}<button class="btn ghost" style="padding:7px 12px;font-size:13px" data-act="touchnext">↻ ${T("فكرة أخرى")}</button></div></div>` : ''}
   <div class="card"><h3>💐 ${T("كلام تقولو ل{0}", esc(nm(o)))}</h3><div class="chips" style="margin-top:8px">${L.filter(x => x[0] === 'say').map(x => `<button class="chip" data-say="${esc(T(x[1]))}">${esc(T(x[1]))}</button>`).join('')}<button class="chip" data-say="">✍️ ${T("كلام ديالك")}</button></div></div>
-  <div class="card doslide"><div class="row between"><h3>💡 ${T("حوايج تديرها ل{0}", esc(nm(o)))}</h3><span class="muted" style="font-size:12px">${LANG === 'en' ? '→' : '←'} ${T("دوز")}</span></div>
+  <div class="card doslide"><div class="row between"><h3>💡 ${T("حوايج تديرها ل{0}", esc(nm(o)))}</h3><span class="muted" style="font-size:12px">${LTR() ? '→' : '←'} ${T("دوز")}</span></div>
     <div class="ll-rem">${llOf(o).length ? `💘 ${T(g(o, "كيحس بالحب كثر ب:", "كتحس بالحب كثر ب:"))} <b>${llOf(o).map(k => { const x = LL.find(l => l[0] === k); return x ? x[2] + ' ' + T(x[1]) : ''; }).join(' · ')}</b>` : `💘 ${T(g(o, "{0} مازال ما ختار لغة الحب ديالو", "{0} مازال ما ختارات لغة الحب ديالها"), esc(nm(o)))}`}</div>
     <div class="dsl">${doIdeas(o).map(([t, r], i) => `<div class="dsl-it ${r ? 'liked' : ''}"><span class="dsl-n num">${r === 'super' ? '⭐ ' + T(g(o, "بغاها بزاف", "بغاتها بزاف")) : r === 'yes' ? '❤ ' + T(g(o, "عجباتو", "عجباتها")) : i + 1}</span><p>${esc(T(t))}</p><button class="btn" data-dodid="${esc(t)}">${T("درتها ✓")}</button></div>`).join('')}</div></div>
   <div class="card"><h3>💬 ${T("سول {0}", esc(nm(o)))}</h3><div class="chips" style="margin-top:8px">${CHECKINS.map(c => `<button class="chip" data-ciask="${c.k}">${esc(T(c.q[fem(o) ? 1 : 0]))}</button>`).join('')}</div>
@@ -1063,7 +1121,7 @@ function remindersScr(mode) {
   S.marks = marks;
   const cells = [...Array((first + 1) % 7).fill(''), ...Array.from({ length: nd }, (_, i) => i + 1)];
   const calHtml = `<div class="card"><div class="row between"><h3>${T("الكاليندي المشترك")}</h3><span class="muted">${t.toLocaleDateString(LOC(), { month: 'long', year: 'numeric' })}</span></div>
-   <div class="cal">${(LANG === 'en' ? ['S', 'S', 'M', 'T', 'W', 'T', 'F'] : ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج']).map(d => `<b>${d}</b>`).join('')}${cells.map(d => d === '' ? '<span></span>' : `<button class="${d === t.getDate() ? 'today' : ''} ${marks[d] ? 'has' : ''}" data-cal="${d}">${d}</button>`).join('')}</div>
+   <div class="cal">${(LANG === 'en' ? ['S', 'S', 'M', 'T', 'W', 'T', 'F'] : LANG === 'fr' ? ['S', 'D', 'L', 'M', 'M', 'J', 'V'] : ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج']).map(d => `<b>${d}</b>`).join('')}${cells.map(d => d === '' ? '<span></span>' : `<button class="${d === t.getDate() ? 'today' : ''} ${marks[d] ? 'has' : ''}" data-cal="${d}">${d}</button>`).join('')}</div>
    <p class="muted" id="calinfo" style="margin:8px 0 0">${T("النقطة")} = ${T("كاين شي حاجة فهاد النهار. ضغط عليها.")}</p></div>`;
   if (mode === 'cal') return calHtml;
   return `<p class="muted" style="margin:0">${T("كل حاجة هنا كيشوفها بجوج، وكيوصلكم إشعار فالوقت.")}</p>
@@ -1074,7 +1132,7 @@ function remindersScr(mode) {
   <h2 style="margin-top:6px">${T("المناسبات ديال العام")}</h2>
   <div class="card list" style="gap:10px">${yearly.length ? yearly.map(([tt, n]) => `<div class="row between"><span>${esc(tt)}</span><span class="pill">${relDay(n)}</span></div>`).join('') : T("<p class=\"muted\" style=\"margin:0\">زيد التواريخ من المزيد ← الإعدادات.</p>")}</div>`;
 }
-const giftHead = () => `<div class="row" style="gap:8px"><button class="iconb" data-tab="us" aria-label="${T("رجوع")}">${LANG === 'en' ? '←' : '→'}</button><h2>🎁 ${T("الهدايا")}</h2></div>`;
+const giftHead = () => `<div class="row" style="gap:8px"><button class="iconb" data-tab="us" aria-label="${T("رجوع")}">${LTR() ? '←' : '→'}</button><h2>🎁 ${T("الهدايا")}</h2></div>`;
 function gifts() {
   const v = ME(), o = PARTNER(), tab = S.giftTab;
   if (!o) return `${giftHead()}${pairWaiting()}`;
@@ -1107,7 +1165,7 @@ function memories() {
   const tile = (x, i) => `<button class="mtile ${i === 0 ? 'big' : ''}" data-memo="${x.id}" style="--c:${COLORS[i % 4]}">
     ${x.data.photo || x.data.photoData ? `<span class="ph" data-photo="${esc(x.data.photo || '')}" data-pid="${x.id}"></span>` : `<span class="noimg">❤</span>`}
     <span class="cap"><b>${esc(x.data.t)}</b><small>${fmtDate(x.data.date, true)}</small></span></button>`;
-  return `<div class="row" style="gap:8px"><button class="iconb" data-tab="us" aria-label="${T("رجوع")}">${LANG === 'en' ? '←' : '→'}</button><div><div class="muted">${T("لحظات ديالنا")}</div><h1 style="font-size:24px">${T("الذكريات")}</h1></div></div>
+  return `<div class="row" style="gap:8px"><button class="iconb" data-tab="us" aria-label="${T("رجوع")}">${LTR() ? '←' : '→'}</button><div><div class="muted">${T("لحظات ديالنا")}</div><h1 style="font-size:24px">${T("الذكريات")}</h1></div></div>
   ${m.length ? `<div class="mgrid">${m.map(tile).join('')}</div>` : `<div class="card glow" style="text-align:center"><img src="${IMG.us}" alt="" style="width:140px"><h2>${T("زيد أول ذكرى ديالكم")}</h2><p class="muted">${T("بالبوطونة +، مع تصويرة إلا بغيتي.")}</p></div>`}`;
 }
 const photoCache = {};
@@ -1257,7 +1315,7 @@ function gamesScr() {
     <div class="ggrid">${GAMES.map(([k, ic, l]) => `<div class="gcard2" role="button" tabindex="0" data-gopen="${k}"><span class="gc-ic">${ic}</span><b>${T(l)}</b><span class="muted">${T(GDESC[k][0])}</span></div>`).join('')}</div>
     <p class="muted" style="text-align:center;margin:0;font-size:12.5px">${T("ضغط مطول على شي لعبة باش تشوف كيفاش كتلعب")}</p>`;
   const G = GAMES.find(x => x[0] === cur) || GAMES[0];
-  const head = `<div class="row" style="gap:8px"><button class="iconb" data-game="" aria-label="${T("رجوع")}">${LANG === 'en' ? '←' : '→'}</button><h2>${G[1]} ${T(G[2])}</h2></div>
+  const head = `<div class="row" style="gap:8px"><button class="iconb" data-game="" aria-label="${T("رجوع")}">${LTR() ? '←' : '→'}</button><h2>${G[1]} ${T(G[2])}</h2></div>
     <details class="card ghow"><summary>💡 ${T("كيفاش كنلعبو؟")}</summary><p>${T(GDESC[G[0]][1])}</p></details>`;
   if (!o && cur !== 'emo') return head + pairWaiting();
   const body = { know: () => quizCard() + myCqList(), who: gWho, wyr: gWyr, fin: gFin, memq: gMemq, chal: gChal, emo: gEmo, head: gHead }[G[0]]();
@@ -1448,7 +1506,7 @@ function us(hub) {
   const lists = [...new Set([...LISTS, ...all('li').map(x => x.data.list)])];
   const sec = {
     ramadan: { ic: '🌙', t: T("رمضان"), sub: ramOn() ? T("الختمة {0}/30", Array.from({ length: 30 }, (_, i) => get(`juz:${ramKey()}:${i + 1}`)).filter(Boolean).length) : T("كيتشعل بوحدو فرمضان"), html: () => ramadanScr() },
-    pets: { ic: '🐾', t: T("الحيوانات ديالنا"), sub: pets().length ? pets().map(p => p.data.name + (petPending(p).length ? ' · ' + petPending(p).map(x => x[1]).join('') : ' ✓')).join(' — ') : T("زيد مشمش و Snowy"), html: () => petsScr() },
+    pets: { ic: '🐾', t: T("الحيوانات ديالنا"), sub: pets().length ? pets().map(p => p.data.name + (petPending(p).length ? ' · ' + petPending(p).map(x => ei(x[1])).join('') : ' ✓')).join(' — ') : T("زيد مشمش و Snowy"), html: () => petsScr() },
     sunday: { ic: '🗣️', t: sessName(), sub: relDay(daysToWd(wdOf(settings(), 'sessDay', 0))) + ' · ' + T("{0} مواضيع", all('topic').filter(x => x.data.sess >= sessDate()).length), html: () => sundayScr() },
     jar: { ic: '🫙', t: T("جرة الشكر"), sub: o ? T("{0} ورقات جداد", jarFor(v).filter(x => !x.data.drawn).length) : '', html: () => jarScr() },
     money: { ic: '💰', t: T("فلوسنا"), sub: !o ? T("الديون والأهداف") : bal === 0 ? T("ما كاين حتى دين") : `${balTxt} ${Math.abs(bal)} ${T("درهم")}`,
@@ -1471,7 +1529,7 @@ function us(hub) {
     gift: { ic: '🎁', t: T("الهدايا"), sub: T("الليستة السرية ديال الهدايا"), tab: 'gift' },
     deen: { ic: '🤲', t: T("الأذكار"), sub: T("{0} تذكيرات خدامين", Object.values(pv.adhkar || {}).filter(Boolean).length),
       html: () => `<div class="card"><div class="row between"><h3>${T("الأذكار مع بعضياتنا")}</h3><span class="pill ok">${T("تذكير ليك")}</span></div>
-        <p style="margin:8px 0;font-size:16px;line-height:1.9">﴿رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا﴾ <span class="muted">${T("الفرقان 74")}</span></p>${LANG === 'en' ? '<p class="muted" style="margin:0 0 8px;font-size:13px">“Our Lord, grant us from among our spouses and offspring comfort to our eyes, and make us leaders of the righteous.”</p>' : ''}
+        <p style="margin:8px 0;font-size:16px;line-height:1.9">﴿رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا﴾ <span class="muted">${T("الفرقان 74")}</span></p>${LANG === 'en' ? '<p class="muted" style="margin:0 0 8px;font-size:13px">“Our Lord, grant us from among our spouses and offspring comfort to our eyes, and make us leaders of the righteous.”</p>' : LANG === 'fr' ? '<p class="muted" style="margin:0 0 8px;font-size:13px">« Seigneur, donne-nous, en nos épouses et nos descendants, la joie des yeux, et fais de nous un guide pour les pieux. » (sens)</p>' : ''}
         <div class="list" style="gap:6px">${ADHKAR.map(([k, l, t]) => `<div class="row between"><span>${T(l)} · <span class="num">${t}</span></span><button class="tog ${(pv.adhkar || {})[k] ? 'on' : ''}" data-adh="${k}" aria-label="${T(l)}"><i></i></button></div>`).join('')}</div>
         ${o ? `<button class="btn ghost" style="margin-top:10px" data-sig="${T("🤲 دعي معايا")}">🤲 ${T(g(o, "قول ل{0} يدعي معاك", "قول ل{0} تدعي معاك"), esc(nm(o)))}</button>` : ''}</div>` },
     rel: { ic: '💑', t: T("إعدادات علاقتنا"), sub: T("التواريخ، لغة الحب، النقاط"), html: () => relSettingsScr() },
@@ -1489,9 +1547,9 @@ function us(hub) {
   sec.sadaq = { ic: '💍', t: T("الصداق"), sub: T("{0} من {1} درهم", fmtN(sdqGiven()), fmtN(sdqTotal())), html: sadaqScr };
   sec.map = { ic: '🗺️', t: T("الخريطة ديالنا"), sub: T("{0} بلايص مشينا ليهم", places().length), html: mapScr };
   const cur = sec[S.usSec];
-  if (cur) return `<div class="row" style="gap:8px"><button class="iconb" data-sec="" aria-label="${T("رجوع")}">${LANG === 'en' ? '←' : '→'}</button><h2>${cur.ic} ${cur.t}</h2></div>${cur.html()}`;
+  if (cur) return `<div class="row" style="gap:8px"><button class="iconb" data-sec="" aria-label="${T("رجوع")}">${LTR() ? '←' : '→'}</button><h2 class="hh">${ei(cur.ic)} ${cur.t}</h2></div>${['sadaq', 'period', 'money', 'deen', 'shop', 'menu', 'jar', 'sunday', 'caps', 'occ', 'plan'].includes(S.usSec) ? nasCard({ shop: 'house', menu: 'house' }[S.usSec] || S.usSec) : ''}${cur.html()}`;
   const H = HUB_T[hub] || HUB_T.house, keys = HUB[hub] || HUB.house;
-  return `<h2>${H[0]} ${T(H[1])}</h2><p class="muted" style="margin-top:-6px">${T(H[2])}</p><div class="hub">${keys.filter(k => sec[k]).map(k => [k, sec[k]]).map(([k, x]) => `<button class="tile" ${x.tab ? `data-tab="${x.tab}"` : x.act ? `data-act="${x.act}"` : `data-sec="${k}"`}><span class="ic">${x.ic}</span><b>${x.t}</b><span class="muted">${x.sub}</span></button>`).join('')}</div>`;
+  return `<h2 class="hh">${ei(H[0])} ${T(H[1])}</h2><p class="muted" style="margin-top:-6px">${T(H[2])}</p><div class="hub">${keys.filter(k => sec[k]).map(k => [k, sec[k]]).map(([k, x]) => `<button class="tile" ${x.tab ? `data-tab="${x.tab}"` : x.act ? `data-act="${x.act}"` : `data-sec="${k}"`}><span class="ic">${ei(x.ic)}</span><b>${x.t}</b><span class="muted">${x.sub}</span></button>`).join('')}</div>`;
 }
 const langSeg = () => `<div class="seg lang">${LANGS.map(([k, l]) => `<button type="button" class="${LANG === k ? 'on' : ''}" data-lang="${k}">${l}</button>`).join('')}</div>`;
 function settingsScr() {
@@ -1510,20 +1568,22 @@ function settingsScr() {
     : `<p class="muted" style="margin:4px 0 8px">${T("هادي نسخة تجريبية فتيليفون واحد. باش تولي مشتركة بين جوج تيليفونات خاص الإعدادات ديال Supabase.")}</p><button class="btn ghost" data-act="reset">${T("رجع المثال للأصل")}</button>`}</div>`,
     icon: iconCard(), lang: langSeg(),
     theme: `<div class="seg">${[['light', 'فاتح'], ['dark', 'غامق'], ['auto', 'تلقائي']].map(([k, l]) => `<button type="button" class="${th === k ? 'on' : ''}" data-thm="${k}">${T(l)}</button>`).join('')}</div>` };
-  const R = (k, ic, t, sub) => `<button class="r" data-setsub="${k}"><span class="e">${ic}</span><span class="t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="ch ${op === k ? 'open' : ''}">‹</span></button>${op === k ? `<div class="rp">${C[k]}</div>` : ''}`;
+  const R = (k, ic, t, sub) => `<button class="r" data-setsub="${k}"><span class="e">${ei(ic)}</span><span class="t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="ch ${op === k ? 'open' : ''}">‹</span></button>${op === k ? `<div class="rp">${C[k]}</div>` : ''}`;
   const ini = ((me.name || '').trim()[0] || '♥');
   return `<div class="setp">
   <div class="grp"><button class="r prof" data-setsub="me"><span class="av">${esc(ini)}</span><span class="t"><b>${esc(me.name || '')}</b><small>${CLOUD ? (S.sync === 'err' ? T("مشكل فالمزامنة") : T("متزامن ✓")) : T("نسخة تجريبية")} · ${T("نفس الحساب فكل التطبيقات")}</small></span><span class="ch ${op === 'me' ? 'open' : ''}">‹</span></button>${op === 'me' ? `<div class="rp">${C.me}</div>` : ''}</div>
   <div class="sec">${T("الحساب")}</div><div class="grp">${R('acc', '👤', T("الحساب والمزامنة"), CLOUD ? esc(S.user && S.user.email || '') : T("نسخة تجريبية فتيليفون واحد"))}
-    <div class="r"><span class="e">🔒</span><span class="t"><b>${T("قفل التطبيق")}</b><small>${T("كود ديال 4 أرقام")}</small></span><button class="tog ${DB.meta.pin ? 'on' : ''}" data-act="lock" aria-label="${T("قفل")}"><i></i></button></div></div>
-  <div class="sec">${T("الشكل")}</div><div class="grp">${R('icon', '🎨', T("الأيقونة"), T("{0} · الشاشة ديال البداية", T(ICON_OPTS[DB.meta.icon || 'r'][0])))}${R('theme', '🌗', T("الوضع"), T("فاتح · غامق · تلقائي"))}${R('lang', '🔤', T("اللغة"), T("الدارجة · العربية · English"))}${R('notif', '🔔', T("الإشعارات"), S.pushOn ? T("خدامين ✓") : T("طافيين"))}</div>
-  <div class="sec">${T("خاص بحب")}</div><div class="grp"><button class="r" data-sec="rel"><span class="e">💑</span><span class="t"><b>${T("إعدادات علاقتنا")}</b><small>${fem(v) ? T("التواريخ، الدورة، الصداق، لغة الحب") : T("التواريخ، الصداق، لغة الحب")}</small></span><span class="ch">‹</span></button></div>
+    <div class="r"><span class="e">${ei('🔒')}</span><span class="t"><b>${T("قفل التطبيق")}</b><small>${T("كود ديال 4 أرقام")}</small></span><button class="tog ${DB.meta.pin ? 'on' : ''}" data-act="lock" aria-label="${T("قفل")}"><i></i></button></div></div>
+  <div class="sec">${T("الشكل")}</div><div class="grp">${R('icon', '🎨', T("الأيقونة"), T("{0} · الشاشة ديال البداية", T(ICON_OPTS[DB.meta.icon || 'r'][0])))}${R('theme', '🌗', T("الوضع"), T("فاتح · غامق · تلقائي"))}${R('lang', '🔤', T("اللغة"), T("الدارجة · العربية · Français · English"))}${R('notif', '🔔', T("الإشعارات"), S.pushOn ? T("خدامين ✓") : T("طافيين"))}</div>
+  <div class="sec">${T("خاص بحب")}</div><div class="grp"><button class="r" data-sec="rel"><span class="e">${ei('💑')}</span><span class="t"><b>${T("إعدادات علاقتنا")}</b><small>${fem(v) ? T("التواريخ، الدورة، الصداق، لغة الحب") : T("التواريخ، الصداق، لغة الحب")}</small></span><span class="ch">‹</span></button>
+    <div class="r"><span class="e">${ei('📖')}</span><span class="t"><b>${T("تذكيرات من القرآن والسنة")}</b><small>${T("آية ولا حديث صحيح فالبلايص المناسبة")}</small></span><button class="tog ${nasOn() ? 'on' : ''}" data-nastog="nasiha" aria-label="${T("تذكيرات")}"><i></i></button></div>
+    <div class="r"><span class="e">${ei('✨')}</span><span class="t"><b>${T("الآية فشاشة البداية")}</b><small>${T("وجعل بينكم مودة ورحمة")}</small></span><button class="tog ${slogOn() ? 'on' : ''}" data-nastog="slogan" aria-label="${T("الآية")}"><i></i></button></div></div>
   <div class="sec">${T("تطبيقاتي")}</div><div class="apps">
     <a href="https://mouadb10.github.io/miqat/" target="_blank" rel="noopener"><svg viewBox="0 0 100 100">${BRAND.miqat}</svg><b>${T("ميقات")}</b><small>${T("حلّ")}</small></a>
     <a href="https://mouadb10.github.io/kunnash/" target="_blank" rel="noopener"><svg viewBox="0 0 100 100">${BRAND.dayn}</svg><b>${T("دين")}</b><small>${T("حلّ")}</small></a>
     <span class="here">${iconSvg(DB.meta.icon || 'r')}<b>${T("حب")}</b><small>${T("مفتوح")}</small></span></div>
   <button class="don" data-act="donate"><span style="font-size:24px">🤲</span><span class="t"><b>${T("ساهم فاستمرار التطبيقات")}</b><small>${T("بلا إشهارات، بفضل دعمكم")}</small></span><span class="dbtn">${T("تبرّع")}</span></button>
-  <div class="sec">${T("حول")}</div><div class="grp"><div class="r"><span class="e">💬</span><span class="t"><b>${T("عندك فكرة ولا مشكل؟")}</b><small>${T("قولها لمعاد، كنزيدوها")}</small></span></div><div class="r"><span class="e">ℹ️</span><span class="t"><b>${T("الإصدار")}</b></span><span class="muted num">3.0</span></div></div>
+  <div class="sec">${T("حول")}</div><div class="grp"><div class="r"><span class="e">${ei('💬')}</span><span class="t"><b>${T("عندك فكرة ولا مشكل؟")}</b><small>${T("قولها لمعاد، كنزيدوها")}</small></span></div><div class="r"><span class="e">${ei('ℹ️')}</span><span class="t"><b>${T("الإصدار")}</b></span><span class="muted num">3.0</span></div></div>
   </div>`;
 }
 const getTheme = () => { try { return localStorage.getItem('hna-theme') || 'auto'; } catch (e) { return 'auto'; } };
@@ -1602,6 +1662,47 @@ function sadaqScr() {
     <div class="card"><h3>${T("الأجزاء")}</h3>${sdqAll().length ? sdqAll().map(x => `<div class="sdq-row"><span class="sdq-ic">💍</span><div style="flex:1;min-width:0"><b class="num">${fmtN(x.data.a)} ${T("درهم")}</b><div class="muted" style="font-size:12.5px">${fmtDate(x.data.date, true)}${x.data.n ? ' · ' + esc(x.data.n) : ''}</div></div><span class="pill ${SDQ_ST[x.data.st][1]}">${T(SDQ_ST[x.data.st][0])}</span></div>`).join('') : `<p class="muted" style="margin:6px 0 0">${T("مازال حتى جزء")}</p>`}
     <p class="muted" style="margin:10px 0 0;font-size:12.5px">${T("كل جزء كيوصل للمرا، وهي اللي كتقول واش تحسبو من الصداق ولا لا. غير اللي قبلات كيتحسب.")}</p></div>`;
 }
+
+// ---------- 📖 gentle reminders from Quran + authentic sunnah (can be turned off) ----------
+// who: 'b' both, 'm' him, 'f' her. ctx: where it shows. Texts checked against the Shamela library.
+const NASIHA = [
+  { id: 'rum21', q: 1, who: 'b', ctx: ['home', 'rel'], t: 'وَمِنْ آيَاتِهِ أَنْ خَلَقَ لَكُمْ مِنْ أَنْفُسِكُمْ أَزْوَاجًا لِتَسْكُنُوا إِلَيْهَا وَجَعَلَ بَيْنَكُمْ مَوَدَّةً وَرَحْمَةً', src: 'الروم: 21', tip: 'المودة كتبان فالأفعال الصغيرة. دير شي حاجة زوينة اليوم بلا ما يطلبها.' },
+  { id: 'baq187', q: 1, who: 'b', ctx: ['home'], t: 'هُنَّ لِبَاسٌ لَكُمْ وَأَنْتُمْ لِبَاسٌ لَهُنَّ', src: 'البقرة: 187', tip: 'كل واحد ستر وراحة للآخر. ستر عيوبو وما تحكيهاش لحد.' },
+  { id: 'baq237', q: 1, who: 'b', ctx: ['home', 'money'], t: 'وَلَا تَنْسَوُا الْفَضْلَ بَيْنَكُمْ', src: 'البقرة: 237', tip: 'عقل على الخير اللي دار معاك، خصوصا ملي كتكونو متقلقين.' },
+  { id: 'nisa19', q: 1, who: 'm', ctx: ['home', 'rel'], t: 'وَعَاشِرُوهُنَّ بِالْمَعْرُوفِ', src: 'النساء: 19', tip: 'كلمة حلوة، صبر، ومساعدة فالدار: هادا هو المعروف.' },
+  { id: 'nisa4', q: 1, who: 'b', ctx: ['sadaq'], t: 'وَآتُوا النِّسَاءَ صَدُقَاتِهِنَّ نِحْلَةً فَإِنْ طِبْنَ لَكُمْ عَنْ شَيْءٍ مِنْهُ نَفْسًا فَكُلُوهُ هَنِيئًا مَرِيئًا', src: 'النساء: 4', tip: 'الصداق حق ديالها، كيتعطى عن طيب خاطر.' },
+  { id: 'khayrukum', who: 'm', ctx: ['home', 'rel'], t: 'خَيْرُكُمْ خَيْرُكُمْ لِأَهْلِهِ، وَأَنَا خَيْرُكُمْ لِأَهْلِي', src: 'رواه الترمذي (3895) وصححه الألباني', tip: 'شنو تقدر دير اليوم باش تكون خير واحد لدارك؟' },
+  { id: 'akmal', who: 'm', ctx: ['home'], t: 'أَكْمَلُ الْمُؤْمِنِينَ إِيمَانًا أَحْسَنُهُمْ خُلُقًا، وَخِيَارُكُمْ خِيَارُكُمْ لِنِسَائِهِمْ', src: 'رواه الترمذي (1162) وقال: حسن صحيح', tip: 'الأخلاق كتبان أول حاجة فالدار.' },
+  { id: 'yafrak', who: 'm', ctx: ['home'], t: 'لَا يَفْرَكْ مُؤْمِنٌ مُؤْمِنَةً، إِنْ كَرِهَ مِنْهَا خُلُقًا رَضِيَ مِنْهَا آخَرَ', src: 'رواه مسلم (1469)', tip: 'إلا قلقاتك شي حاجة، عقل على جوج حوايج كتعجبك فيها.' },
+  { id: 'mihna', who: 'm', ctx: ['home', 'house'], t: 'سُئِلَتْ عَائِشَةُ: مَا كَانَ النَّبِيُّ ﷺ يَصْنَعُ فِي بَيْتِهِ؟ قَالَتْ: كَانَ يَكُونُ فِي مِهْنَةِ أَهْلِهِ', src: 'رواه البخاري (676)', tip: 'عاون فالدار اليوم، ولو بحاجة صغيرة.' },
+  { id: 'nafaqa', who: 'm', ctx: ['money', 'sadaq'], t: 'إِنَّكَ لَنْ تُنْفِقَ نَفَقَةً تَبْتَغِي بِهَا وَجْهَ اللَّهِ إِلَّا أُجِرْتَ عَلَيْهَا، حَتَّى مَا تَجْعَلُ فِي فَمِ امْرَأَتِكَ', src: 'رواه البخاري (56) ومسلم (1628)', tip: 'حتى اللقمة اللي كتعطيها ليها فيها أجر. نوي بها وجه الله.' },
+  { id: 'haid', who: 'm', ctx: ['period'], t: 'قَالَتْ عَائِشَةُ: كُنْتُ أَشْرَبُ وَأَنَا حَائِضٌ، ثُمَّ أُنَاوِلُهُ النَّبِيَّ ﷺ، فَيَضَعُ فَاهُ عَلَى مَوْضِعِ فِيَّ فَيَشْرَبُ', src: 'رواه مسلم (300)', tip: 'النبي ﷺ كان قريب وحنين مع أهلو فهاد الأيام. قرب منها.' },
+  { id: 'tahadu', who: 'b', ctx: ['home', 'gift'], t: 'تَهَادَوْا تَحَابُّوا', src: 'رواه البخاري في الأدب المفرد (594) وحسنه الألباني', tip: 'هدية صغيرة كتكبر المحبة. شوف الليستة ديال الهدايا.' },
+  { id: 'qiyam', who: 'b', ctx: ['home', 'deen'], t: 'رَحِمَ اللَّهُ رَجُلًا قَامَ مِنَ اللَّيْلِ فَصَلَّى وَأَيْقَظَ امْرَأَتَهُ، رَحِمَ اللَّهُ امْرَأَةً قَامَتْ مِنَ اللَّيْلِ فَصَلَّتْ وَأَيْقَظَتْ زَوْجَهَا', src: 'رواه أبو داود (1308) وصححه الألباني', tip: 'عاونو بعضياتكم على الطاعة: ركعتين بجوج الليلة.' },
+  { id: 'sulh', q: 1, who: 'b', ctx: ['sunday', 'makeup'], t: 'وَالصُّلْحُ خَيْرٌ', src: 'النساء: 128', tip: 'نزلات فالزوج والزوجة. الصلح أحسن من الربح فالنقاش.' },
+  { id: 'kazimin', q: 1, who: 'b', ctx: ['sunday', 'makeup'], t: 'وَالْكَاظِمِينَ الْغَيْظَ وَالْعَافِينَ عَنِ النَّاسِ وَاللَّهُ يُحِبُّ الْمُحْسِنِينَ', src: 'آل عمران: 134', tip: 'تكلمو بالهدوء، وسامحو قبل ما تناعسو.' },
+  { id: 'shukr', q: 1, who: 'b', ctx: ['jar'], t: 'لَئِنْ شَكَرْتُمْ لَأَزِيدَنَّكُمْ', src: 'إبراهيم: 7', tip: 'الشكر كيزيد النعمة، حتى الشكر بيناتكم.' },
+  { id: 'qawam', q: 1, who: 'b', ctx: ['money', 'plan'], t: 'وَالَّذِينَ إِذَا أَنْفَقُوا لَمْ يُسْرِفُوا وَلَمْ يَقْتُرُوا وَكَانَ بَيْنَ ذَلِكَ قَوَامًا', src: 'الفرقان: 67', tip: 'لا تبذير لا تقتير: الوسط هو الزين.' },
+  { id: 'taawun', q: 1, who: 'b', ctx: ['rem'], t: 'وَتَعَاوَنُوا عَلَى الْبِرِّ وَالتَّقْوَى', src: 'المائدة: 2', tip: 'كل مهمة كتديرها للآخر فيها أجر.' },
+  { id: 'janna', q: 1, who: 'b', ctx: ['caps', 'occ'], t: 'ادْخُلُوا الْجَنَّةَ أَنْتُمْ وَأَزْوَاجُكُمْ تُحْبَرُونَ', src: 'الزخرف: 70', tip: 'الهدف الكبير: نكونو مع بعضياتنا حتى فالجنة.' },
+  { id: 'nima', q: 1, who: 'b', ctx: ['mem'], t: 'وَأَمَّا بِنِعْمَةِ رَبِّكَ فَحَدِّثْ', src: 'الضحى: 11', tip: 'كل ذكرى زوينة نعمة، حمدو الله عليها.' },
+  { id: 'mataa', who: 'f', ctx: ['home'], t: 'الدُّنْيَا مَتَاعٌ، وَخَيْرُ مَتَاعِ الدُّنْيَا الْمَرْأَةُ الصَّالِحَةُ', src: 'رواه مسلم (1467)', tip: 'نتي أحسن حاجة فالدنيا ديالو. الله يجازيك على كل خير.' }
+];
+const nasOn = () => profile(ME()).nasiha !== false;
+const slogOn = () => profile(ME()).slogan !== false;
+function nasPick(ctx) {
+  const v = ME(); if (!v || !nasOn()) return null;
+  const w = fem(v) ? 'f' : 'm', L = NASIHA.filter(n => n.ctx.includes(ctx) && (n.who === 'b' || n.who === w));
+  if (!L.length) return null;
+  const day = Math.floor(dayStart(todayISO()).getTime() / 864e5);
+  return L[day % L.length];
+}
+function nasCard(ctx) {
+  const n = nasPick(ctx); if (!n) return '';
+  if (ctx === 'home' && DB.meta.nasHid === todayISO()) return '';
+  return `<div class="card nas"><div class="row between"><span class="nas-k">${n.q ? ei('📖') + ' ' + T("آية") : ei('✨') + ' ' + T("من السنة")}</span>${ctx === 'home' ? `<button class="iconb nas-x" data-nashide="1" aria-label="${T("خبي اليوم")}">×</button>` : ''}</div>
+    <p class="nas-t" dir="rtl">${n.q ? '﴿' + n.t + '﴾' : '«' + n.t + '»'}</p><div class="nas-s" dir="rtl">${n.src}</div>${n.tip ? `<div class="nas-tip">✦ ${T(n.tip)}</div>` : ''}</div>`;
+}
 // ---------- 🤲 donate ----------
 const DONATE = [['🏦', 'تحويل بنكي', 'RIB: 230590243919721101540043', '230590243919721101540043'], ['🏧', 'عندك CIH؟', 'Num de compte: 2439197211015400', '2439197211015400'], ['💵', 'Cash Plus', '0631519475', '0631519475']];
 function donatePop() {
@@ -1637,7 +1738,7 @@ function iconCard() {
 }
 function splash() {
   const L = document.createElement('div'); L.className = 'splash';
-  L.innerHTML = `<span class="spk"></span><span class="sp-ic">${iconSvg(DB.meta.icon || 'r')}</span><div class="sp-nm">${T("حب")}</div><div class="sp-tg">${T("ديالنا بجوج ❤")}</div><div class="sp-dots"><i></i><i></i><i></i></div>`;
+  L.innerHTML = `<span class="spk"></span><span class="sp-ic">${iconSvg(DB.meta.icon || 'r')}</span><div class="sp-nm">${T("حب")}</div><div class="sp-tg">${ME() && !slogOn() ? T("ديالنا بجوج ❤") : '﴿وَجَعَلَ بَيْنَكُمْ مَوَدَّةً وَرَحْمَةً﴾<small>' + T("الروم: 21") + '</small>'}</div><div class="sp-dots"><i></i><i></i><i></i></div>`;
   document.body.appendChild(L); setTimeout(() => L.classList.add('out'), 1700); setTimeout(() => L.remove(), 2200);
 }
 // ---------- clicks / changes ----------
@@ -1658,6 +1759,8 @@ function v3Handle(d) {
   if (d.petwho) { put('settings', { petWho: d.petwho }, { id: 'settings' }); all('pet').forEach(p => put('pet', { carer: d.petwho }, { id: p.id })); if (o && d.petwho === o) notifyPartner(() => `🐾 ${T(g(o, "{0} خلاك نتا اللي تتهلا فالحيوانات", "{0} خلاك نتي اللي تتهلاي فالحيوانات"), nm(v))}`); return true; }
   if (d.petontog) { put('settings', { petOn: !petOn() }, { id: 'settings' }); return true; }
   if (d.petsug) { DB.meta.petSug = todayISO(); save(); return true; }
+  if (d.nashide) { DB.meta.nasHid = todayISO(); save(); toast(T("ترجع غدا إن شاء الله")); return true; }
+  if (d.nastog) { setProfile({ [d.nastog]: d.nastog === 'nasiha' ? !nasOn() : !slogOn() }); return true; }
   if (d.setsub !== undefined) { S.setSub = S.setSub === d.setsub ? '' : d.setsub; return true; }
   if (d.thm) { setTheme(d.thm); return true; }
   if (d.icon) { DB.meta.icon = d.icon; save(); splash(); return true; }
@@ -1699,7 +1802,7 @@ function bellSheet() {
   const bn = bellInfo(), tm = at => { const dt = new Date(at); return dt.toDateString() === new Date().toDateString() ? dt.toTimeString().slice(0, 5) : fmtDate(dt.toISOString().slice(0, 10)); };
   const row = (n, isNew) => `<div class="nrow ${isNew ? 'new' : ''}"><span>${esc(n.data.text)}</span><span class="muted num">${tm(n.data.at)}</span></div>`;
   const bg = sheet(`<h2>${T("الإشعارات")}</h2>
-    ${bn.week.length ? `<div class="muted nh">${T("هاد السيمانة")}</div><div class="nlist">${bn.week.map(w => `<button type="button" class="nrow go" data-go="${w.go}"><span>${w.ic} ${esc(w.t)}</span><span class="muted">${w.sub} ${LANG === 'en' ? '›' : '‹'}</span></button>`).join('')}</div>` : ''}
+    ${bn.week.length ? `<div class="muted nh">${T("هاد السيمانة")}</div><div class="nlist">${bn.week.map(w => `<button type="button" class="nrow go" data-go="${w.go}"><span>${w.ic} ${esc(w.t)}</span><span class="muted">${w.sub} ${LTR() ? '›' : '‹'}</span></button>`).join('')}</div>` : ''}
     ${bn.fresh.length ? `<div class="muted nh">${T("جديد")}</div><div class="nlist">${bn.fresh.map(n => row(n, 1)).join('')}</div>` : ''}
     ${bn.old.length ? `<div class="muted nh">${T("قبل")}</div><div class="nlist">${bn.old.map(n => row(n)).join('')}</div>` : ''}
     ${!bn.week.length && !bn.fresh.length && !bn.old.length ? T("<p class=\"muted\" style=\"text-align:center;padding:24px 0\">ما كاين والو جديد ✨</p>") : ''}`, null);
@@ -1727,13 +1830,13 @@ function render() {
   if (CLOUD && S.gate) { app.innerHTML = gateScreen(); tabs.parentElement.hidden = true; fab.hidden = true; return; }
   tabs.parentElement.hidden = false;
   if (CLOUD && ME() && DB.meta.couple && profile(ME()).lang !== LANG) setProfile({ lang: LANG });   // so the partner's notifications reach me in my language
-  const scr = { home, love: () => loveScr() + `<h3 style="margin:6px 0 -4px">${T("كذلك فحبنا")}</h3>` + us('love').replace(/^<h2>.*?<\/p>/, ''), rem: todoScr, play: gamesScr, gift: gifts, mem: memories, us: () => us(Object.keys(HUB).find(h => HUB[h].includes(S.usSec)) || S.hub), house: () => us('house'), story: () => us('story'), me: () => us('me') }[S.tab]();
+  const scr = { home, love: () => loveScr() + `<h3 style="margin:6px 0 -4px">${T("كذلك فحبنا")}</h3>` + us('love').replace(/^<h2>.*?<\/p>/, ''), rem: () => todoScr() + nasCard('rem'), play: gamesScr, gift: () => gifts() + nasCard('gift'), mem: () => memories() + nasCard('mem'), us: () => us(Object.keys(HUB).find(h => HUB[h].includes(S.usSec)) || S.hub), house: () => us('house'), story: () => us('story'), me: () => us('me') }[S.tab]();
   const sw = !CLOUD ? `<div class="who" role="group" aria-label="${T("شوف التطبيق من تيليفون")}">${DB.members.map(m => `<button class="${S.demoMe === m.user_id ? 'on' + (m.gender === 'f' ? ' h' : '') : ''}" data-demo="${m.user_id}">${esc(m.name)}</button>`).join('')}</div>` : `<span class="sync ${S.sync}"><i></i>${S.sync === 'busy' ? T("كنزامن") : S.sync === 'err' ? T("ما تزامنش") : S.sync === 'off' ? T("بلا انترنت") : ''}</span>`;
   const v = ME(), o = PARTNER();
   const pf = pets().filter(petFace), avs = `<div class="avs"><button class="avs-in" data-tab="love" aria-label="${T("حبنا")}">${[v, o].filter(Boolean).map(id => `<img src="${face(id)}" alt="${esc(nm(id))}">`).join('')}</button>${pf.length ? `<button class="avs-in" data-go2="us:pets" aria-label="${T("الحيوانات ديالنا")}">${pf.map(p => `<img class="petav" src="${petFace(p)}" alt="${esc(p.data.name)}">`).join('')}</button>` : ''}</div>`;
   const bn = bellInfo(), badge = bn.fresh.length ? `<span class="badge num">${bn.fresh.length > 9 ? '9+' : bn.fresh.length}</span>` : (bn.week.length ? '<span class="badge dot"></span>' : '');
   app.innerHTML = `<div class="top">${avs}<div class="row" style="gap:8px"><button class="tpill" data-act="together"><span class="fl">${togetherIcon(settings())}</span><span class="tt">${esc(togetherText(settings()))}</span></button><button class="bell" data-act="bell" aria-label="${T("الإشعارات")}"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>${badge}</button></div></div>
-    ${!CLOUD ? `<div class="sample"><span>${T("نسخة تجريبية: شوف من تيليفون")}</span>${sw}</div>` : (S.sync === 'err' || S.sync === 'off' ? `<div class="sample">${sw}</div>` : '')}${scr}`;
+    ${!CLOUD ? `<div class="sample"><span>${T("نسخة تجريبية: شوف من تيليفون")}</span>${sw}</div>` : (S.sync === 'err' || S.sync === 'off' ? `<div class="sample">${sw}</div>` : '')}${eiHead(scr)}`;
   swpBind(); shopBind(); mapBind(); heroBind(); gTileBind();
   tabs.innerHTML = TABS.map(([k, l]) => `<button class="${tabOf() === k ? 'on' : ''} ${k === 'home' ? 'hometab' : ''}" data-tab="${k}" aria-label="${T(l)}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span>${T(l)}</span></button>`).join('');
   fab.hidden = S.tab === 'home' || S.tab === 'play' || S.tab === 'love' || (S.tab === 'rem' && (S.remTab || 'tasks') !== 'rem' && !PARTNER()) || (['us', 'house', 'story', 'me'].includes(S.tab) && !['plan', 'money', 'sunday'].includes(S.usSec)) || (S.tab === 'gift' && !PARTNER());
@@ -2214,3 +2317,22 @@ render();
 if (DB.meta.pin) lockScreen('check');
 splash();
 })();
+
+// name/title fields suggest what was typed before (Mouad: "ktb Ba → baba")
+const AC_K = 'hna-ac';
+const acAll = () => { try { return JSON.parse(localStorage.getItem(AC_K) || '{}'); } catch (e) { return {}; } };
+const acSeed = id => { try {
+  const k = { 'shop-in': 'shop', 'meal-t': 'meal', 'pl-n': 'place' }[id];
+  return k ? all(k).map(x => x.data.t || x.data.name || x.data.title).filter(Boolean) : [];
+} catch (e) { return []; } };
+document.addEventListener('focusin', e => {
+  const i = e.target; if (!(i instanceof HTMLInputElement) || !i.id || (i.type && i.type !== 'text' && i.type !== 'search')) return;
+  const vals = [...new Set([...(acAll()[i.id] || []), ...acSeed(i.id)])].slice(0, 60); if (!vals.length) return;
+  let dl = document.getElementById('ac-' + i.id); if (!dl) { dl = document.createElement('datalist'); dl.id = 'ac-' + i.id; document.body.appendChild(dl); }
+  dl.innerHTML = vals.map(v => `<option value="${esc(v)}"></option>`).join(''); i.setAttribute('list', dl.id); i.setAttribute('autocomplete', 'off');
+});
+document.addEventListener('change', e => {
+  const i = e.target; if (!(i instanceof HTMLInputElement) || !i.id || (i.type && i.type !== 'text' && i.type !== 'search')) return;
+  const v = i.value.trim(); if (!v || v.length > 60 || /code|sig/.test(i.id)) return;
+  try { const a = acAll(); a[i.id] = [v, ...(a[i.id] || []).filter(x => x !== v)].slice(0, 40); localStorage.setItem(AC_K, JSON.stringify(a)); } catch (er) {}
+});

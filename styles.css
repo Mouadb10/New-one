@@ -700,9 +700,38 @@ h3{font-size:19px}.tile b{font-size:18px}
 :root[data-theme="dark"] .btn:not(.ghost){background:#E9B949;color:#14201B}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn:not(.ghost){background:#E9B949;color:#14201B}}
 .chip.on,.seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:700}
+
+/* gentle reminders */
+.card.nas{background:linear-gradient(160deg,#FFFBF0,#FBF3E0);border:1px solid #F0E2BC;position:relative;overflow:hidden}
+.card.nas::after{content:'✦';position:absolute;left:14px;bottom:6px;font-size:40px;color:#E9B949;opacity:.18}
+.nas-k{font-size:12px;font-weight:700;color:#B8871A}.nas-x{width:28px;height:28px;font-size:18px;background:none;border:0;color:#B8871A}
+.nas-t{font:700 19px/1.9 var(--f-head);margin:6px 0 2px;color:#14201B}.nas-s{font-size:12px;color:#7A6A40}
+.nas-tip{margin-top:8px;font-size:13px;color:#14201B;opacity:.85}
+:root[data-theme="dark"] .card.nas{background:linear-gradient(160deg,#211E14,#1A211E);border-color:#3A3220}:root[data-theme="dark"] .nas-t,:root[data-theme="dark"] .nas-tip{color:#F2EFE6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .card.nas{background:linear-gradient(160deg,#211E14,#1A211E);border-color:#3A3220}:root:not([data-theme="light"]) .nas-t,:root:not([data-theme="light"]) .nas-tip{color:#F2EFE6}}
+.sp-tg{font:700 20px/1.7 var(--f-head);text-align:center;padding:0 24px}.sp-tg small{display:block;font:400 12px var(--f-body);opacity:.8}
+html[dir=ltr] .setp .ch{transform:scaleX(-1)}html[dir=ltr] .setp .ch.open{transform:rotate(90deg)}.nas-t,.nas-s{text-align:right}
 .nas-t{font-family:var(--f-quran)}
 h2,h3,.card h3,.tile b{font-weight:600}h3{font-size:16.5px}.tile b{font-size:15.5px}.dsh h3{font-size:21px}.sp-nm{font-size:40px}.sp-tg{font-family:var(--f-quran)}
 .mtile .cap{color:#fff;font:inherit;width:auto}
 
 .card.petsug{background:var(--paper);border:1px dashed var(--line);box-shadow:none}
 .petwho .seg button{flex:1}
+
+/* line icons */
+.li{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.15em;flex:none}
+.tile .ic .li,.playbtn .pi .li{width:24px;height:24px;color:var(--accent)}
+.qa4 i .li{width:24px;height:24px;color:var(--accent)}
+.setp .e .li{width:18px;height:18px;color:var(--accent)}
+.pc-ic .li{width:26px;height:26px}.pc.on .pc-ic .li{color:#fff}
+h2.hh{display:flex;align-items:center;gap:8px}h2.hh .li{width:22px;height:22px;color:var(--accent)}
+.pet-need .li,.tile .muted .li{width:15px;height:15px;color:var(--accent);margin:0 1px}.nas-k .li{color:#B8871A}h3 .li{color:var(--accent);width:18px;height:18px}
+h2 .li,.h2-bl .li{color:var(--accent);width:22px;height:22px;vertical-align:-4px}
+
+/* choices as vertical lists (Mouad 2026-12-05: never side-by-side chips) */
+.chips{flex-direction:column;flex-wrap:nowrap;gap:0;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:auto;max-height:360px;box-shadow:none}
+.chips .chip{border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;background:none;color:var(--ink);padding:12px 14px;font-size:14px;text-align:start;display:flex;align-items:center;gap:10px;width:100%;flex:none}
+.chips .chip:last-child{border-bottom:0}
+.chips .chip::after{content:'';margin-inline-start:auto;flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line)}
+.chips .chip.on,.chips .chip.pon{background:var(--accent-soft);color:var(--ink)}
+.chips .chip.on::after,.chips .chip.pon::after{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 3px var(--card)}
