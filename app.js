@@ -168,6 +168,9 @@ function seedDemo() {
   const t = n => { const d = today(); d.setDate(d.getDate() + n); return isoDay(d); };
   add('A', 'settings', { start: '2020', khetba: '2023-06-15', wedding: '2024-08-02', fmt: 'ym' }, { id: 'settings' });
   add('A', 'profile', { bday: '1997-09-21', mood: 'فرحان', now: 'مشغول فالخدمة', nowAt: '14:20', note: 'ما تنساش تشربي الما 😄', adhkar: { sabah: true, masa: true } }, { id: 'profile:A' });
+  { const d = new Date(); d.setDate(d.getDate() - 1); add('B', 'per', { start: isoDay(d) }, { id: 'per:demo1' }); const d0 = new Date(d); d0.setDate(d0.getDate() - 28); add('B', 'per', { start: isoDay(d0), end: isoDay(new Date(d0.getTime() + 4 * 864e5)) }, { id: 'per:demo0' }); }
+  add('B', 'perreq', { t: 'بوطة ديال الما السخون', at: Date.now() - 6e5, day: isoDay(new Date()) }, { id: 'perreq:demo' });
+  add('A', 'sdq', { a: 3000, date: '2025-03-12', st: 'ok', at: 1 }, { id: 'sdq:1' }); add('A', 'sdq', { a: 1500, date: '2026-11-03', st: 'ok', at: 2 }, { id: 'sdq:2' }); add('A', 'sdq', { a: 500, date: '2026-11-20', st: 'gift', at: 3 }, { id: 'sdq:3' }); add('A', 'sdq', { a: 1000, date: isoDay(new Date()), st: 'wait', at: Date.now() }, { id: 'sdq:4' });
   add('B', 'profile', { bday: '1999-02-14', mood: 'مريض شوية', now: 'مشتاق ليك', nowAt: '15:05', note: 'صباح الخير، الله يعطيك الصحة فالخدمة اليوم ❤', adhkar: { sabah: true } }, { id: 'profile:B' });
   add('A', 'reminder', { t: 'عيد ميلاد ماما ديالها', date: t(5), time: '10:00', rep: 'year' });
   add('B', 'reminder', { t: 'نشريو الخضرة والحليب', date: t(0), time: '18:00', rep: 'once' });
@@ -304,7 +307,7 @@ function sent(title, sub) {
   setTimeout(done, 3500);
 }
 const TABS = [['house', 'دارنا'], ['love', 'حبنا'], ['home', 'اليوم'], ['play', 'نلعبو'], ['story', 'قصتنا']];
-const HUB = { love: ['jar', 'gift'], house: ['shop', 'menu', 'rem', 'pets', 'cal', 'money', 'plan', 'deen', 'set'], story: ['mem', 'map', 'caps', 'occ', 'sunday', 'ramadan', 'dates', 'rel'], me: ['set', 'rel', 'deen'] };
+const HUB = { love: ['period', 'jar', 'gift'], house: ['shop', 'menu', 'rem', 'pets', 'cal', 'money', 'sadaq', 'plan', 'deen', 'set'], story: ['mem', 'map', 'caps', 'occ', 'sunday', 'ramadan', 'dates', 'rel'], me: ['set', 'rel', 'deen'] };
 const HUB_T = { love: ['💞', 'حبنا', ''], house: ['🏠', 'دارنا', 'شنو خاصنا نديرو؟'], story: ['📖', 'قصتنا', 'شنو عشنا مع بعض'], me: ['👤', 'أنا', 'الإعدادات والأذكار'] };
 const tabOf = () => S.tab === 'rem' ? 'house' : S.tab === 'mem' ? 'story' : S.tab === 'gift' ? 'love' : S.tab === 'us' ? (Object.keys(HUB).find(h => HUB[h].includes(S.usSec)) || S.hub || 'house') : S.tab;
 
@@ -323,10 +326,11 @@ function home() {
     const petFig = ps.slice(0, 3).map(p => { const im = petImg(p), small = /snowy|سنوي/i.test(p.data.name); return im ? `<img class="hpet ${small ? 'sm' : ''}" src="${esc(im)}" alt="${esc(p.data.name)}">` : `<span class="hpet emo">${petEmo(p)}</span>`; }).join('');
     const th = heroTheme(), fx = th ? Array.from({ length: 9 }, (_, i) => `<span style="left:${(i * 23 + 5) % 96}%;animation-delay:${(i * 0.9) % 6}s;font-size:${13 + (i * 7) % 12}px">${th[1][i % 3]}</span>`).join('') : hearts;
     const figSrc = withPets ? (fem(o) ? IMG.herPets : IMG.himPets) : body(o), E = EYES[fem(o) ? 'her' : 'him'];
-    hero = `<div class="card hero2 ${th ? 'th-' + th[0] : ''}"><div class="h2-fx" aria-hidden="true">${fx}</div>${th ? `<span class="h2-deco" aria-hidden="true">${th[2]}</span>` : ''}
+    const perOn = !fem(v) && (P2 => P2 && P2.on && perCfg(o).show.card)(perNow(o));
+    hero = `<div class="card hero2 ${th ? 'th-' + th[0] : ''} ${perOn ? 'th-per' : ''}"><div class="h2-fx" aria-hidden="true">${fx}</div>${th ? `<span class="h2-deco" aria-hidden="true">${th[2]}</span>` : ''}
       <div class="h2-top"><span class="h2-tag">${th ? th[2] : '💌'} ${T("كلمة من {0}", dear(o))}</span>${th && !newMsg.length ? `<span class="h2-occ">${th[3]}</span>` : ''}${newMsg.length ? `<button class="h2-msg" data-act="heromsg"><span class="h2-dot"></span>💌 ${newMsg.length > 1 ? T("{0} رسائل جداد", newMsg.length) : T(g(o, "صيفط ليك رسالة", "صيفطات ليك رسالة"))}</button>` : ''}</div>
       <div class="h2-main"><div class="h2-txt"><p class="h2-note ${(po.note || '').length > 38 ? 'long' : ''}">${po.note ? esc(po.note) : T("مازال ما كتب والو اليوم")}</p>
-        <div class="h2-moods"><span><i>${MIC[po.mood] || '💬'}</i>${esc(po.mood ? moodT(o, po.mood) : '—')}</span><span><i>${MIC[po.now] || '💬'}</i>${esc(po.now ? moodT(o, po.now) : '—')}</span></div></div>
+        ${perOn ? `<div class="h2-per">🌸 ${T("محتاجة حنان هاد الأيام")}</div>` : ''}<div class="h2-moods"><span><i>${MIC[po.mood] || '💬'}</i>${esc(po.mood ? moodT(o, po.mood) : '—')}</span><span><i>${MIC[po.now] || '💬'}</i>${esc(po.now ? moodT(o, po.now) : '—')}</span></div></div>
         <div class="h2-fig ${withPets ? 'wp' : ''}">${withPets ? `<span class="h2-figw" style="aspect-ratio:${E[0]}/${E[1]}"><img class="h2-who" src="${figSrc}" alt="">${heroLids(figSrc, fem(o) ? 'her' : 'him')}</span>` : `<img class="h2-who" src="${figSrc}" alt="">`}${withPets ? '' : `<div class="h2-pets">${petFig}</div>`}</div></div>
       <button class="h2-bar" data-tab="love">${owe.length ? `<span>🎁 ${T("عليك تعطي ل{0}: {1}", esc(nm(o)), esc(T(owe[0].data.choice)))}</span>` : `<span class="h2-bl">💞 ${T("حبنا")}</span><span class="lbar"><i style="width:${Math.min(100, pm / gl * 100)}%"></i></span><b class="num">${pm}/${gl}</b>`}</button></div>`;
   }
@@ -343,6 +347,11 @@ function home() {
     if (soon) parts.push(card('🔒', T("رسالة من {0} كتتحل {1}", esc(nm(o)), daysUntil(soon.data.open) === 1 ? T("غدا") : T("بعد {0}", dysT(daysUntil(soon.data.open)))), T("صبر شوية ❤"), 'data-go2="us:caps"'));
     const gp = gPrizeState(); if (gp && gp.pr && gp.lose === v) parts.push(card('🎁', T("عليك ل{0}: {1}", esc(nm(o)), esc(gp.pr.data.choice)), T(g(o, "{0} ربح {1} فالألعاب", "{0} ربحات {1} فالألعاب"), esc(nm(o)), monthName(gp.pm)), 'data-tab="play"'));
     else if (gp && !gp.pr && gp.win === v) parts.push(card('🏆', T("ربحتي {0} فالألعاب!", monthName(gp.pm)), T(g(o, "ختار شنو غادي يدير ليك {0}", "ختار شنو غادي تدير ليك {0}"), esc(nm(o))), 'data-tab="play"'));
+    if (fem(v)) all('sdq').filter(x => x.data.st === 'wait').forEach(x => parts.unshift(card('💍', T(g(o, "{0} عطاك {1} درهم", "{0} عطاتك {1} درهم"), esc(nm(o)), fmtN(x.data.a)), T("واش تحسبيها من الصداق؟"), 'data-go2="us:sadaq"')));
+    else { const h = herId(), P = h && perNow(h), c = h && perCfg(h);
+      all('perreq').filter(x => x.owner === o && !x.data.done).forEach(x => parts.unshift(perReqCard(x)));
+      if (P && P.on && c.show.card) parts.push(card('🌸', T("{0} محتاجة شوية حنان هاد الأيام", esc(nm(o))), T("شوف أفكار ديال شنو تدير ليها"), 'data-go2="us:period"'));
+      else if (P && c.show.pre && P.inDays >= 0 && P.inDays <= 2) parts.push(card('🌸', T("الدورة ديال {0} قربات", esc(nm(o))), T("كون حنين وجهز شي حاجة حلوة 🍫"), 'data-go2="us:period"')); }
     const gn = gNightCard(true); if (gn) parts.push(gn);
     // weekly session / outing: only today or tomorrow
     const sx = (k) => get(`sx:${k}:${todayISO()}`);
@@ -1455,7 +1464,7 @@ function us(hub) {
         <div class="list" style="gap:6px">${ADHKAR.map(([k, l, t]) => `<div class="row between"><span>${T(l)} · <span class="num">${t}</span></span><button class="tog ${(pv.adhkar || {})[k] ? 'on' : ''}" data-adh="${k}" aria-label="${T(l)}"><i></i></button></div>`).join('')}</div>
         ${o ? `<button class="btn ghost" style="margin-top:10px" data-sig="${T("🤲 دعي معايا")}">🤲 ${T(g(o, "قول ل{0} يدعي معاك", "قول ل{0} تدعي معاك"), esc(nm(o)))}</button>` : ''}</div>` },
     rel: { ic: '💑', t: T("إعدادات علاقتنا"), sub: T("التواريخ، لغة الحب، النقاط"), html: () => relSettingsScr() },
-    set: { ic: '⚙️', t: T("إعدادات التطبيق"), sub: T("اللغة، القفل، الإشعارات"),
+    set: { ic: '⚙️', t: T("الإعدادات"), sub: T("اللغة، القفل، الإشعارات"),
       html: () => settingsScr() }
   };
   sec.rem = { ic: '✅', t: T("الطلبات والعادات"), sub: T("شنو خاص كل واحد يدير"), tab: 'rem' };
@@ -1464,6 +1473,9 @@ function us(hub) {
   sec.shop = { ic: '🛒', t: T("التقضية"), sub: (n => n ? T("{0} حوايج خاصين", n) : T("ما خاصنا والو"))(all('shop').filter(x => !x.data.d).length), html: shopScr };
   sec.menu = { ic: '🍲', t: T("منيو السيمانة"), sub: (m => m ? T("اليوم: {0}", esc(m.data.t)) : T("شنو نطيبو اليوم؟"))(mealOf(todayISO())), html: menuScr };
   sec.caps = { ic: '📮', t: T("رسائل للمستقبل"), sub: (n => n ? T("{0} رسائل كتسناك", n) : T("رسالة ما تتحلش حتى لنهار معين"))(capsFor(ME()).filter(x => !x.data.openedAt).length), html: capsScr };
+  sec.period = fem(ME()) ? { ic: '🌸', t: T("الدورة ديالي"), sub: (P => !P ? T("سجلي أول دورة") : P.on ? T("النهار {0}", P.day) : T("الجاية بعد {0}", dysT(Math.max(0, P.inDays))))(perNow(ME())), html: periodScr }
+    : { ic: '🌸', t: T("{0} هاد الأيام", esc(nm(PARTNER()) || '')), sub: T("أفكار وطلبات"), html: periodScr };
+  sec.sadaq = { ic: '💍', t: T("الصداق"), sub: T("{0} من {1} درهم", fmtN(sdqGiven()), fmtN(sdqTotal())), html: sadaqScr };
   sec.map = { ic: '🗺️', t: T("الخريطة ديالنا"), sub: T("{0} بلايص مشينا ليهم", places().length), html: mapScr };
   const cur = sec[S.usSec];
   if (cur) return `<div class="row" style="gap:8px"><button class="iconb" data-sec="" aria-label="${T("رجوع")}">${LANG === 'en' ? '←' : '→'}</button><h2>${cur.ic} ${cur.t}</h2></div>${cur.html()}`;
@@ -1475,21 +1487,172 @@ function settingsScr() {
   const v = ME(), st = settings(), pv = profile(v), me = member(v);
   const pushOk = 'PushManager' in window && CFG.VAPID_PUBLIC_KEY;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  return `<div class="card"><h3>${T("اللغة")}</h3><div style="margin-top:8px">${langSeg()}</div></div>
-  <div class="card"><h3>${T("أنا")}</h3>
+  const op = S.setSub || '', th = getTheme();
+  const C = { me: `<div class="card"><h3>${T("أنا")}</h3>
     <div class="setrow"><span>${T("السمية")}</span><input id="s-name" value="${esc(me.name || '')}"></div>
-    <div class="setrow"><span>${T("نتا/نتي")}</span><select id="s-gender"><option value="m" ${me.gender === 'm' ? 'selected' : ''}>${T("راجل")}</option><option value="f" ${me.gender === 'f' ? 'selected' : ''}>${T("مرا")}</option></select></div></div>
-  <div class="card"><div class="row between"><h3>${T("الإشعارات")}</h3><button class="btn ${S.pushOn ? 'ghost' : ''}" data-act="push" style="padding:6px 12px;font-size:13px">${S.pushOn ? T("خدامين ✓") : T("شعل")}</button></div>${CLOUD && PARTNER() ? `<button class="btn ghost full" style="margin-top:10px" data-act="testpush">🔔 ${T("جرّب: صيفط إشعار لـ{0}", nm(PARTNER()))}</button>` : ''}
-    <p class="muted" style="margin:6px 0 0">${!CLOUD ? T("فالنسخة التجريبية الإشعارات كتبان غير فالتطبيق.") : !pushOk ? T("هاد المتصفح ما كيدعمش الإشعارات.") : !standalone && /iPhone|iPad/.test(navigator.userAgent) ? T("فالآيفون: زيد التطبيق للشاشة الرئيسية الأول (Partager ← Sur l'écran d'accueil)، ومن تما شعل الإشعارات.") : T("باش توصلك الإشارات والتذكيرات حتى إلا كان التطبيق مسدود.")}</p></div>
-  <div class="card"><div class="row between"><h3>${T("قفل التطبيق")}</h3><button class="tog ${DB.meta.pin ? 'on' : ''}" data-act="lock" aria-label="${T("قفل")}"><i></i></button></div>
-    <p class="muted" style="margin:4px 0 0">${T("كود ديال 4 أرقام كيتسول ملي يتحل التطبيق فهاد التيليفون.")}</p></div>
-  <div class="card"><h3>${T("الحساب والربط")}</h3>
+    <div class="setrow"><span>${T("نتا/نتي")}</span><select id="s-gender"><option value="m" ${me.gender === 'm' ? 'selected' : ''}>${T("راجل")}</option><option value="f" ${me.gender === 'f' ? 'selected' : ''}>${T("مرا")}</option></select></div></div>`, notif: `<div class="card"><div class="row between"><h3>${T("الإشعارات")}</h3><button class="btn ${S.pushOn ? 'ghost' : ''}" data-act="push" style="padding:6px 12px;font-size:13px">${S.pushOn ? T("خدامين ✓") : T("شعل")}</button></div>${CLOUD && PARTNER() ? `<button class="btn ghost full" style="margin-top:10px" data-act="testpush">🔔 ${T("جرّب: صيفط إشعار لـ{0}", nm(PARTNER()))}</button>` : ''}
+    <p class="muted" style="margin:6px 0 0">${!CLOUD ? T("فالنسخة التجريبية الإشعارات كتبان غير فالتطبيق.") : !pushOk ? T("هاد المتصفح ما كيدعمش الإشعارات.") : !standalone && /iPhone|iPad/.test(navigator.userAgent) ? T("فالآيفون: زيد التطبيق للشاشة الرئيسية الأول (Partager ← Sur l'écran d'accueil)، ومن تما شعل الإشعارات.") : T("باش توصلك الإشارات والتذكيرات حتى إلا كان التطبيق مسدود.")}</p></div>`, acc: `<div class="card"><h3>${T("الحساب والربط")}</h3>
     ${CLOUD ? `<p class="muted" style="margin:4px 0 8px">${T("داخل ب")} ${esc(S.user && S.user.email || '')}</p>
     <div class="row between"><span>${T("كود الربط")}</span><span class="pill num" style="font-size:15px;letter-spacing:2px">${esc(DB.meta.code || '')}</span></div>
     <div class="row between" style="margin-top:8px"><span class="sync ${S.sync}"><i></i>${S.sync === 'busy' ? T("كنزامن...") : S.sync === 'err' ? T("مشكل فالمزامنة") : T("كلشي محفوظ")}</span><button class="btn ghost" data-act="syncnow" style="padding:5px 10px;font-size:13px">${T("زامن دابا")}</button></div>
     <button class="btn ghost" style="margin-top:10px" data-act="signout">${T("خرج من الحساب")}</button>`
-    : `<p class="muted" style="margin:4px 0 8px">${T("هادي نسخة تجريبية فتيليفون واحد. باش تولي مشتركة بين جوج تيليفونات خاص الإعدادات ديال Supabase.")}</p><button class="btn ghost" data-act="reset">${T("رجع المثال للأصل")}</button>`}</div>`;
+    : `<p class="muted" style="margin:4px 0 8px">${T("هادي نسخة تجريبية فتيليفون واحد. باش تولي مشتركة بين جوج تيليفونات خاص الإعدادات ديال Supabase.")}</p><button class="btn ghost" data-act="reset">${T("رجع المثال للأصل")}</button>`}</div>`,
+    icon: iconCard(), lang: langSeg(),
+    theme: `<div class="seg">${[['light', 'فاتح'], ['dark', 'غامق'], ['auto', 'تلقائي']].map(([k, l]) => `<button type="button" class="${th === k ? 'on' : ''}" data-thm="${k}">${T(l)}</button>`).join('')}</div>` };
+  const R = (k, ic, t, sub) => `<button class="r" data-setsub="${k}"><span class="e">${ic}</span><span class="t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="ch ${op === k ? 'open' : ''}">‹</span></button>${op === k ? `<div class="rp">${C[k]}</div>` : ''}`;
+  const ini = ((me.name || '').trim()[0] || '♥');
+  return `<div class="setp">
+  <div class="grp"><button class="r prof" data-setsub="me"><span class="av">${esc(ini)}</span><span class="t"><b>${esc(me.name || '')}</b><small>${CLOUD ? (S.sync === 'err' ? T("مشكل فالمزامنة") : T("متزامن ✓")) : T("نسخة تجريبية")} · ${T("نفس الحساب فكل التطبيقات")}</small></span><span class="ch ${op === 'me' ? 'open' : ''}">‹</span></button>${op === 'me' ? `<div class="rp">${C.me}</div>` : ''}</div>
+  <div class="sec">${T("الحساب")}</div><div class="grp">${R('acc', '👤', T("الحساب والمزامنة"), CLOUD ? esc(S.user && S.user.email || '') : T("نسخة تجريبية فتيليفون واحد"))}
+    <div class="r"><span class="e">🔒</span><span class="t"><b>${T("قفل التطبيق")}</b><small>${T("كود ديال 4 أرقام")}</small></span><button class="tog ${DB.meta.pin ? 'on' : ''}" data-act="lock" aria-label="${T("قفل")}"><i></i></button></div></div>
+  <div class="sec">${T("الشكل")}</div><div class="grp">${R('icon', '🎨', T("الأيقونة"), T("{0} · الشاشة ديال البداية", T(ICON_OPTS[DB.meta.icon || 'r'][0])))}${R('theme', '🌗', T("الوضع"), T("فاتح · غامق · تلقائي"))}${R('lang', '🔤', T("اللغة"), T("الدارجة · العربية · English"))}${R('notif', '🔔', T("الإشعارات"), S.pushOn ? T("خدامين ✓") : T("طافيين"))}</div>
+  <div class="sec">${T("خاص بحب")}</div><div class="grp"><button class="r" data-sec="rel"><span class="e">💑</span><span class="t"><b>${T("إعدادات علاقتنا")}</b><small>${fem(v) ? T("التواريخ، الدورة، الصداق، لغة الحب") : T("التواريخ، الصداق، لغة الحب")}</small></span><span class="ch">‹</span></button></div>
+  <div class="sec">${T("تطبيقاتي")}</div><div class="apps">
+    <a href="https://mouadb10.github.io/miqat/" target="_blank" rel="noopener"><svg viewBox="0 0 100 100">${BRAND.miqat}</svg><b>${T("ميقات")}</b><small>${T("حلّ")}</small></a>
+    <a href="https://mouadb10.github.io/kunnash/" target="_blank" rel="noopener"><svg viewBox="0 0 100 100">${BRAND.dayn}</svg><b>${T("دين")}</b><small>${T("حلّ")}</small></a>
+    <span class="here">${iconSvg(DB.meta.icon || 'r')}<b>${T("حب")}</b><small>${T("مفتوح")}</small></span></div>
+  <button class="don" data-act="donate"><span style="font-size:24px">🤲</span><span class="t"><b>${T("ساهم فاستمرار التطبيقات")}</b><small>${T("بلا إشهارات، بفضل دعمكم")}</small></span><span class="dbtn">${T("تبرّع")}</span></button>
+  <div class="sec">${T("حول")}</div><div class="grp"><div class="r"><span class="e">💬</span><span class="t"><b>${T("عندك فكرة ولا مشكل؟")}</b><small>${T("قولها لمعاد، كنزيدوها")}</small></span></div><div class="r"><span class="e">ℹ️</span><span class="t"><b>${T("الإصدار")}</b></span><span class="muted num">3.0</span></div></div>
+  </div>`;
 }
+const getTheme = () => { try { return localStorage.getItem('hna-theme') || 'auto'; } catch (e) { return 'auto'; } };
+const setTheme = k => { try { localStorage.setItem('hna-theme', k); } catch (e) {} if (k === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = k; };
+setTheme(getTheme());
+// ---------- 🌸 period tracker (hers; he sees only what she shares) ----------
+const PER_SYM = ['🤕 وجع الكرش', '😴 عيانة', '😣 وجع الظهر', '🍫 بغيت الحلوة', '😢 حساسة', '🤯 الراس', '😊 مزيانة'];
+const PER_WISH = [['🫖', 'أتاي سخون'], ['🍫', 'شوكولا'], ['🔥', 'بوطة ديال الما السخون'], ['💆‍♀️', 'ماساج للظهر'], ['🍲', 'ما نطيبش اليوم'], ['🧹', 'يتهلا فالدار'], ['🎬', 'فيلم وغطا'], ['🤫', 'بغيت نرتاح بوحدي']];
+const PER_IDEAS = [['🫖', 'دير ليها أتاي بالنعناع', 'بلا ما تسولك'], ['🍲', 'تكلف بالعشا اليوم', 'ولا جيب شي حاجة من برا'], ['🧹', 'جمع الكوزينة وخوي الزبل', 'باش ترتاح'], ['💬', 'قول ليها كلمة زوينة', '"أنا هنا إلا احتاجيتي شي حاجة"'], ['🤫', 'صبر شوية على المزاج', 'ما ترفدش كلمة بخاطرك']];
+const herId = () => [ME(), PARTNER()].find(u => u && fem(u));
+const perCfg = u => Object.assign({ len: 28, dur: 5, show: { card: true, pre: true, sym: false, dates: false }, ghusl: true, qada: true }, profile(u || herId()).per || {});
+const perList = u => all('per').filter(x => x.owner === (u || herId())).sort((a, b) => a.data.start.localeCompare(b.data.start));
+function perNow(u) {
+  const L = perList(u), last = L[L.length - 1], c = perCfg(u); if (!last) return null;
+  const n = -daysUntil(last.data.start), on = !last.data.end && n >= 0 && n < 10;
+  const nextIso = (() => { const d = dayStart(last.data.start); d.setDate(d.getDate() + c.len); return isoDay(d); })();
+  return { last, on, day: n + 1, dur: c.dur, next: nextIso, inDays: daysUntil(nextIso), len: c.len };
+}
+const perSet = patch => { const c = perCfg(ME()); setProfile({ per: Object.assign({}, c, patch, { show: Object.assign({}, c.show, patch.show || {}) }) }); };
+function periodScr() {
+  const v = ME(), o = PARTNER();
+  if (!fem(v)) return perHimScr();
+  const P = perNow(v), c = perCfg(v), symDay = get(`persym:${todayISO()}`), sym = (symDay && symDay.data.s) || [];
+  const pct = P ? (P.on ? Math.min(1, P.day / P.dur) : Math.max(0, 1 - P.inDays / P.len)) : 0;
+  const t = today(), y = t.getFullYear(), m = t.getMonth(), first = new Date(y, m, 1).getDay(), nd = new Date(y, m + 1, 0).getDate();
+  const inPer = iso => perList(v).some(x => iso >= x.data.start && iso <= (x.data.end || (() => { const d = dayStart(x.data.start); d.setDate(d.getDate() + c.dur - 1); return isoDay(d); })()));
+  const pred = iso => P && iso >= P.next && daysUntil(iso) - P.inDays < c.dur;
+  const cal = Array.from({ length: first }, () => '<span></span>').join('') + Array.from({ length: nd }, (_, i) => { const iso = isoDay(new Date(y, m, i + 1)); return `<span class="${inPer(iso) ? 'p' : pred(iso) ? 'f' : ''} ${iso === todayISO() ? 't' : ''}">${i + 1}</span>`; }).join('');
+  const reqs = all('perreq').filter(x => x.owner === v && x.data.day === todayISO());
+  return `<div class="card per-top"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="60" cy="60" r="50" fill="none" stroke="var(--pink)" stroke-width="12" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="${314 - 314 * pct}"/></svg>
+      <div class="in">${!P ? `<span>${T("سجلي أول دورة")}</span><b>🌸</b>` : P.on ? `<span>${T("النهار")}</span><b class="num">${P.day}</b><span>${T("من {0} تقريبا", P.dur)}</span>` : `<span>${T("الجاية بعد")}</span><b class="num">${Math.max(0, P.inDays)}</b><span>${T("يوم")}</span>`}</div></div>
+    <div class="row" style="gap:8px">${P && P.on ? `<button class="btn ghost" style="flex:1" data-per="end">✓ ${T("سالات")}</button>` : `<button class="btn pinkb" style="flex:1" data-per="start">🌸 ${T("بدات اليوم")}</button>`}</div>
+    ${P ? `<p class="muted" style="margin:10px 0 0;font-size:13px">${T("الجاية تقريبا نهار {0} · كل {1} يوم", fmtDate(P.next, true), c.len)}</p>` : ''}</div>
+  <div class="card"><h3>${new Date(y, m, 1).toLocaleDateString(LOC(), { month: 'long' })}</h3><div class="pdays">${['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'].map(d => `<i>${T(d)}</i>`).join('')}${cal}</div>
+    <div class="row muted" style="gap:14px;margin-top:8px;font-size:12.5px"><span><b style="color:var(--pink)">●</b> ${T("الدورة")}</span><span><b style="color:var(--pink)">◌</b> ${T("المتوقعة")}</span></div></div>
+  <div class="card"><h3>${T("كيف حاسة اليوم؟")}</h3><div class="chips" style="margin-top:8px">${PER_SYM.map(s => `<button class="chip ${sym.includes(s) ? 'pon' : ''}" data-persym="${esc(s)}">${T(s)}</button>`).join('')}</div></div>
+  ${o ? `<div class="card"><div class="row between"><h3>💝 ${T("طلبي من {0}", esc(nm(o)))}</h3><span class="muted" style="font-size:12.5px">${T("ضغطي وكيوصلو")}</span></div>
+    <div class="pwish">${PER_WISH.map(([ic, l]) => { const r = reqs.find(x => x.data.t === l); return `<button class="${r ? (r.data.done ? 'done' : 'sent') : ''}" data-perwish="${esc(l)}"><span>${ic}</span>${T(l)}${r ? `<small>${r.data.done ? '✓ ' + T("دارها") : '⏳'}</small>` : ''}</button>`; }).join('')}</div></div>` : ''}
+  <button class="card row between per-set" data-go2="us:rel"><span>⚙️ <b>${T("إعدادات الدورة")}</b><span class="muted" style="display:block;font-size:12.5px">${T("فإعدادات علاقتنا: شنو يشوف {0}، التذكيرات، طول الدورة", esc(nm(o) || ''))}</span></span><span class="muted">‹</span></button>`;
+}
+function perHimScr() {
+  const h = herId(), c = perCfg(h), P = perNow(h); if (!h) return pairWaiting();
+  const reqs = all('perreq').filter(x => x.owner === h && !x.data.done);
+  const sym = c.show.sym && P && P.on ? ((get(`persym:${todayISO()}`) || { data: {} }).data.s || []) : [];
+  return `${P && P.on && c.show.card ? `<div class="card per-soft"><b>🌸 ${T("{0} فهاد الأيام محتاجة شوية حنان وراحة", esc(nm(h)))}</b>${sym.length ? `<div class="chips" style="margin-top:8px">${sym.map(s => `<span class="chip">${T(s)}</span>`).join('')}</div>` : ''}</div>` : P && c.show.pre && P.inDays <= 2 && P.inDays >= 0 ? `<div class="card per-soft"><b>🌸 ${T("من هنا {0}، كون حنين مع {1}", P.inDays <= 1 ? T("غدا") : T("يومين"), esc(nm(h)))}</b></div>` : `<div class="card"><p class="muted" style="margin:0">${T("{0} هي اللي كتسجل. ملي تكون محتاجاك كيبان ليك هنا وفالصفحة الرئيسية.", esc(nm(h)))}</p></div>`}
+  ${reqs.map(perReqCard).join('')}
+  <div class="card"><h3>💡 ${T("أفكار ليك هاد الأيام")}</h3>${PER_IDEAS.map(([ic, t, s]) => `<div class="pidea"><span>${ic}</span><div><b>${T(t)}</b><div class="muted" style="font-size:12.5px">${T(s)}</div></div></div>`).join('')}</div>`;
+}
+const perReqCard = x => `<div class="card per-req"><div class="row" style="gap:12px"><span style="font-size:28px">${(PER_WISH.find(w => w[1] === x.data.t) || ['💝'])[0]}</span><div style="flex:1"><b>${T("{0} طلبات: {1}", esc(nm(x.owner)), esc(T(x.data.t)))}</b><div class="muted" style="font-size:12.5px">${new Date(x.data.at).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}</div></div><button class="btn pinkb" style="padding:7px 12px;font-size:13px" data-perdone="${x.id}">${T("درتها ✓")}</button></div></div>`;
+function perSettingsCard() {
+  const v = ME(); if (!fem(v)) return '';
+  const c = perCfg(v), o = PARTNER(), tg = (k, on, l) => `<div class="setrow"><span>${l}</span><button class="tog ${on ? 'on' : ''}" data-pertog="${k}" aria-label="${l}"><i></i></button></div>`;
+  return `<div class="card"><h3>🌸 ${T("الدورة")}</h3>
+    <div class="setrow"><span>${T("طول الدورة")}</span><select id="s-perlen">${[21, 24, 26, 28, 30, 32, 35].map(n => `<option value="${n}" ${n === c.len ? 'selected' : ''}>${T("{0} يوم", n)}</option>`).join('')}</select></div>
+    <div class="setrow"><span>${T("كم كتدوم")}</span><select id="s-perdur">${[3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${n === c.dur ? 'selected' : ''}>${T("{0} أيام", n)}</option>`).join('')}</select></div>
+    ${o ? `<div class="muted" style="margin:12px 0 0;font-weight:600;font-size:13px">🔒 ${T("شنو يشوف {0}", esc(nm(o)))}</div>
+    ${tg('show.card', c.show.card, T("بلي أنا فالدورة (كارت حنينة)"))}${tg('show.pre', c.show.pre, T("تذكير قبل بيومين"))}${tg('show.sym', c.show.sym, T("كيف حاسة (الأعراض)"))}${tg('show.dates', c.show.dates, T("التواريخ بالتفصيل"))}` : ''}
+    <div class="muted" style="margin:12px 0 0;font-weight:600;font-size:13px">🤲 ${T("التذكيرات")}</div>
+    ${tg('ghusl', c.ghusl, T("تذكير الغسل والصلاة ملي نسالي"))}${tg('qada', c.qada, T("حساب قضاء رمضان"))}</div>`;
+}
+// ---------- 💍 sadaq (only in this app) ----------
+const sdqTotal = () => +(settings().sadaq || 20000);
+const sdqAll = () => all('sdq').sort((a, b) => (b.data.at || 0) - (a.data.at || 0));
+const sdqGiven = () => sdqAll().filter(x => x.data.st === 'ok').reduce((n, x) => n + (+x.data.a || 0), 0);
+const fmtN = n => Number(n).toLocaleString('fr-FR').replace(/ |\s/g, '.');
+const SDQ_ST = { ok: ['✓ من الصداق', 'ok'], gift: ['🎁 هدية', 'gold'], wait: ['⏳ كتسنى', ''] };
+function sadaqScr() {
+  const v = ME(), o = PARTNER(), tot = sdqTotal(), gv = sdqGiven(), her = fem(v), wait = sdqAll().filter(x => x.data.st === 'wait');
+  return `<div class="card sdq"><div class="row between"><span style="font-weight:600;font-size:13px">💍 ${T("الصداق")}</span><span class="sdq-tag">${T("خاص بحب")}</span></div>
+      <div class="sdq-m">${T("تعطى من {0} درهم", fmtN(tot))}</div><div class="sdq-big num">${fmtN(gv)}</div>
+      <div class="sdq-bar"><i style="width:${Math.min(100, gv / tot * 100)}%"></i></div>
+      <div class="row between" style="font-size:13px"><span class="sdq-m">${T("باقي {0} درهم", `<b>${fmtN(Math.max(0, tot - gv))}</b>`)}</span><span class="sdq-m num">${Math.round(gv / tot * 100)}%</span></div></div>
+    ${her ? wait.map(x => `<div class="card sdq-ask"><div class="row" style="gap:12px"><span style="font-size:28px">💌</span><div style="flex:1"><b>${T(g(o, "{0} عطاك {1} درهم", "{0} عطاتك {1} درهم"), esc(nm(o)), fmtN(x.data.a))}</b><div class="muted" style="font-size:13px">${T("واش تحسبيها من الصداق؟")}</div></div></div>
+      <div class="row" style="gap:8px;margin-top:10px"><button class="btn" style="flex:1;padding:9px" data-sdq="${x.id}|ok">✓ ${T("إيه، من الصداق")}</button><button class="btn ghost" style="flex:1;padding:9px" data-sdq="${x.id}|gift">🎁 ${T("لا، هادي هدية")}</button></div></div>`).join('')
+      : `<button class="btn full" data-act="sdqadd" style="margin-bottom:12px">+ ${T("عطيت جزء من الصداق")}</button>`}
+    <div class="card"><h3>${T("الأجزاء")}</h3>${sdqAll().length ? sdqAll().map(x => `<div class="sdq-row"><span class="sdq-ic">💍</span><div style="flex:1;min-width:0"><b class="num">${fmtN(x.data.a)} ${T("درهم")}</b><div class="muted" style="font-size:12.5px">${fmtDate(x.data.date, true)}${x.data.n ? ' · ' + esc(x.data.n) : ''}</div></div><span class="pill ${SDQ_ST[x.data.st][1]}">${T(SDQ_ST[x.data.st][0])}</span></div>`).join('') : `<p class="muted" style="margin:6px 0 0">${T("مازال حتى جزء")}</p>`}
+    <p class="muted" style="margin:10px 0 0;font-size:12.5px">${T("كل جزء كيوصل للمرا، وهي اللي كتقول واش تحسبو من الصداق ولا لا. غير اللي قبلات كيتحسب.")}</p></div>`;
+}
+// ---------- 🤲 donate ----------
+const DONATE = [['🏦', 'تحويل بنكي', 'RIB: 230590243919721101540043', '230590243919721101540043'], ['🏧', 'عندك CIH؟', 'Num de compte: 2439197211015400', '2439197211015400'], ['💵', 'Cash Plus', '0631519475', '0631519475']];
+function donatePop() {
+  const cp = (shown, val) => `<div class="cpb"><span dir="ltr">${shown}</span><button type="button" data-cp="${val}">${T("نسخ")}</button></div>`;
+  const bg = document.createElement('div'); bg.className = 'dsh-bg';
+  bg.innerHTML = `<div class="dsh" role="dialog"><span class="hd"></span><div style="text-align:center;font-size:32px">🤲</div><h3>${T("شكرا على دعمك")}</h3><small class="c">${T("اختار الطريقة اللي ساهلة عليك")}</small>
+    <div class="amts">${['20', '50', '100'].map(a => `<button type="button" data-amt="${a}" class="${a === '50' ? 'on' : ''}">${a} ${T("درهم")}</button>`).join('')}<button type="button" data-amt="x">${T("شحال بغيتي")}</button></div>
+    <div class="m on"><b>🏦 ${T("تحويل بنكي (RIB)")}</b><small>CIH Bank</small>${cp('230590243919721101540043', '230590243919721101540043')}<small>${T("زبناء CIH: رقم الحساب")} <span dir="ltr">2439197211015400</span> <button type="button" class="lk" data-cp="2439197211015400">${T("نسخ")}</button></small></div>
+    <div class="m"><b>💵 Cash Plus</b><small>${T("بالرقم ديال التيليفون")}</small>${cp('0631519475', '0631519475')}</div>
+    <details class="oth"><summary>${T("طرق أخرى")} ⌄</summary><div class="m"><b>🅿️ PayPal</b>${cp('Mouadbahiri0@gmail.com', 'Mouadbahiri0@gmail.com')}</div></details>
+    <small class="c" style="margin-top:10px">${T("نفس النافذة فميقات، دين، وحب")}</small></div>`;
+  document.body.appendChild(bg); requestAnimationFrame(() => bg.classList.add('in'));
+  const close = () => { bg.classList.remove('in'); setTimeout(() => bg.remove(), 260); };
+  bg.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button');
+    if (e.target === bg) return close();
+    if (!b) return;
+    if (b.dataset.amt) { bg.querySelectorAll('[data-amt]').forEach(x => x.classList.toggle('on', x === b)); }
+    if (b.dataset.cp) { try { navigator.clipboard.writeText(b.dataset.cp); } catch (err) {} b.textContent = '✓'; toast(T("تنسخ")); setTimeout(() => { b.textContent = T("نسخ"); }, 1500); } });
+}
+// ---------- 🎨 icon + splash ----------
+const BRAND = {"hob": "<defs><linearGradient id=\"g-hob\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#E4405C\"/><stop offset=\"1\" stop-color=\"#7A0F28\"/></linearGradient>\n<radialGradient id=\"h-hob\" cx=\".25\" cy=\".15\" r=\".8\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\".22\"/><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\"0\"/></radialGradient>\n<clipPath id=\"cl-hob\"><rect width=\"100\" height=\"100\" rx=\"22.4\"/></clipPath></defs>\n<g clip-path=\"url(#cl-hob)\">\n<rect width=\"100\" height=\"100\" fill=\"url(#g-hob)\"/>\n<rect width=\"100\" height=\"100\" fill=\"url(#h-hob)\"/>\n<path class=\"pat\" d=\"M63.0,65.0h46v46h-46zM86,55.473400000000005L118.5266,88L86,120.5266L53.473400000000005,88z\" fill=\"none\" stroke=\"#E9B949\" stroke-opacity=\".16\" stroke-width=\"1.6\"/>\n<path class=\"pat\" d=\"M71.0,73.0h30v30h-30zM86,66.787L107.213,88L86,109.213L64.787,88z\" fill=\"none\" stroke=\"#E9B949\" stroke-opacity=\".1\" stroke-width=\"1.2\"/>\n<circle class=\"sym2\" cx=\"39\" cy=\"61\" r=\"19\" fill=\"none\" stroke=\"#FBF3E0\" stroke-width=\"6\" opacity=\".55\"/>\n<g class=\"sym\"><circle cx=\"60\" cy=\"59\" r=\"19\" fill=\"none\" stroke=\"#FBF3E0\" stroke-width=\"7\"/>\n<path d=\"M54.5 41.5 57 36h6l2.5 5.5z\" fill=\"#FBF3E0\"/>\n<polygon class=\"gstar\" points=\"60.00,20.00 62.55,22.85 66.36,22.64 66.15,26.45 69.00,29.00 66.15,31.55 66.36,35.36 62.55,35.15 60.00,38.00 57.45,35.15 53.64,35.36 53.85,31.55 51.00,29.00 53.85,26.45 53.64,22.64 57.45,22.85\" fill=\"#E9B949\"/></g>\n</g>", "miqat": "<defs><linearGradient id=\"g-miqat\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#23B07F\"/><stop offset=\"1\" stop-color=\"#0A4A37\"/></linearGradient>\n<radialGradient id=\"h-miqat\" cx=\".25\" cy=\".15\" r=\".8\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\".22\"/><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\"0\"/></radialGradient>\n<clipPath id=\"cl-miqat\"><rect width=\"100\" height=\"100\" rx=\"22.4\"/></clipPath></defs>\n<g clip-path=\"url(#cl-miqat)\">\n<rect width=\"100\" height=\"100\" fill=\"url(#g-miqat)\"/>\n<rect width=\"100\" height=\"100\" fill=\"url(#h-miqat)\"/>\n<path class=\"pat\" d=\"M63.0,65.0h46v46h-46zM86,55.473400000000005L118.5266,88L86,120.5266L53.473400000000005,88z\" fill=\"none\" stroke=\"#E9B949\" stroke-opacity=\".16\" stroke-width=\"1.6\"/>\n<path class=\"pat\" d=\"M71.0,73.0h30v30h-30zM86,66.787L107.213,88L86,109.213L64.787,88z\" fill=\"none\" stroke=\"#E9B949\" stroke-opacity=\".1\" stroke-width=\"1.2\"/>\n<mask id=\"cm-miqat\"><rect width=\"100\" height=\"100\" fill=\"#fff\"/><circle cx=\"60\" cy=\"43\" r=\"23\" fill=\"#000\"/></mask>\n<circle class=\"sym\" cx=\"47\" cy=\"52\" r=\"30\" fill=\"#FBF3E0\" mask=\"url(#cm-miqat)\"/>\n<polygon class=\"gstar\" points=\"60.00,34.00 62.55,36.85 66.36,36.64 66.15,40.45 69.00,43.00 66.15,45.55 66.36,49.36 62.55,49.15 60.00,52.00 57.45,49.15 53.64,49.36 53.85,45.55 51.00,43.00 53.85,40.45 53.64,36.64 57.45,36.85\" fill=\"#E9B949\"/>\n</g>", "dayn": "<defs><linearGradient id=\"g-dayn\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#3A6FC4\"/><stop offset=\"1\" stop-color=\"#13295C\"/></linearGradient>\n<radialGradient id=\"h-dayn\" cx=\".25\" cy=\".15\" r=\".8\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\".22\"/><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\"0\"/></radialGradient>\n<clipPath id=\"cl-dayn\"><rect width=\"100\" height=\"100\" rx=\"22.4\"/></clipPath></defs>\n<g clip-path=\"url(#cl-dayn)\">\n<rect width=\"100\" height=\"100\" fill=\"url(#g-dayn)\"/>\n<rect width=\"100\" height=\"100\" fill=\"url(#h-dayn)\"/>\n<path class=\"pat\" d=\"M63.0,65.0h46v46h-46zM86,55.473400000000005L118.5266,88L86,120.5266L53.473400000000005,88z\" fill=\"none\" stroke=\"#E9B949\" stroke-opacity=\".16\" stroke-width=\"1.6\"/>\n<path class=\"pat\" d=\"M71.0,73.0h30v30h-30zM86,66.787L107.213,88L86,109.213L64.787,88z\" fill=\"none\" stroke=\"#E9B949\" stroke-opacity=\".1\" stroke-width=\"1.2\"/>\n<g class=\"sym\">\n<rect x=\"28\" y=\"22\" width=\"44\" height=\"58\" rx=\"7\" fill=\"#FBF3E0\"/>\n<rect x=\"28\" y=\"22\" width=\"9\" height=\"58\" rx=\"4\" fill=\"#E6D8B4\"/>\n<path d=\"M44 40h20M44 51h20M44 62h12\" stroke=\"#1B3A78\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n</g>\n<polygon class=\"gstar\" points=\"70.00,65.00 72.55,67.85 76.36,67.64 76.15,71.45 79.00,74.00 76.15,76.55 76.36,80.36 72.55,80.15 70.00,83.00 67.45,80.15 63.64,80.36 63.85,76.55 61.00,74.00 63.85,71.45 63.64,67.64 67.45,67.85\" fill=\"#E9B949\"/>\n</g>"};
+const ICON_OPTS = {
+  r: ['خواتم', null],
+  a: ['قلبين', '<path d="M38 70C22 58 16 49 16 40a11 11 0 0 1 22-3 11 11 0 0 1 22 3c0 9-6 18-22 30z" fill="#fff" opacity=".55"/><path d="M60 76C44 64 38 55 38 46a11 11 0 0 1 22-3 11 11 0 0 1 22 3c0 9-6 18-22 30z" fill="#fff"/><circle cx="76" cy="24" r="4" fill="#F5C45A"/>'],
+  b: ['حب', '<text x="50" y="72" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="800" font-size="62" fill="#fff">حب</text><path d="M50 30c-6-5-9-8-9-11a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-3 6-9 11z" fill="#F5C45A"/>'],
+  c: ['دار وقلب', '<path d="M22 50 50 26l28 24v26a4 4 0 0 1-4 4H26a4 4 0 0 1-4-4z" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><path d="M50 70c-10-7-14-12-14-17a7 7 0 0 1 14-2 7 7 0 0 1 14 2c0 5-4 10-14 17z" fill="#fff"/><circle cx="50" cy="16" r="3.5" fill="#F5C45A"/>']
+};
+const iconSvg = k => k === 'r' || !ICON_OPTS[k] ? `<svg viewBox="0 0 100 100">${BRAND.hob}</svg>` : `<svg viewBox="0 0 100 100"><defs><linearGradient id="gi${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E4405C"/><stop offset="1" stop-color="#7A0F28"/></linearGradient></defs><rect width="100" height="100" rx="24" fill="url(#gi${k})"/>${ICON_OPTS[k][1]}</svg>`;
+function iconCard() {
+  const cur = DB.meta.icon || 'r';
+  return `<div class="card"><h3>🎨 ${T("الأيقونة")}</h3><div class="icopick">${Object.keys(ICON_OPTS).map(k => `<button class="${cur === k ? 'on' : ''}" data-icon="${k}">${iconSvg(k)}<b>${T(ICON_OPTS[k][0])}</b></button>`).join('')}</div>
+    <button class="btn ghost full" style="margin-top:10px" data-act="splash">▶ ${T("شوف الشاشة ديال البداية")}</button></div>`;
+}
+function splash() {
+  const L = document.createElement('div'); L.className = 'splash';
+  L.innerHTML = `<span class="spk"></span><span class="sp-ic">${iconSvg(DB.meta.icon || 'r')}</span><div class="sp-nm">${T("حب")}</div><div class="sp-tg">${T("ديالنا بجوج ❤")}</div><div class="sp-dots"><i></i><i></i><i></i></div>`;
+  document.body.appendChild(L); setTimeout(() => L.classList.add('out'), 1700); setTimeout(() => L.remove(), 2200);
+}
+// ---------- clicks / changes ----------
+function v3Handle(d) {
+  const v = ME(), o = PARTNER();
+  if (d.per) { const P = perNow(v);
+    if (d.per === 'start') { put('per', { start: todayISO() }); if (o && perCfg(v).show.card) notifyPartner(() => `🌸 ${T("{0} محتاجة شوية حنان هاد الأيام ❤", nm(v))}`); toast(T("تسجلات 🌸")); }
+    else if (P) { put('per', { end: todayISO() }, { id: P.last.id }); toast(perCfg(v).ghusl ? T("الله يتقبل 🤍 ما تنسايش الغسل والصلاة") : T("تسجلات ✓")); }
+    return true; }
+  if (d.persym) { const id = `persym:${todayISO()}`, cur = (get(id) || { data: { s: [] } }).data.s || []; put('persym', { day: todayISO(), s: cur.includes(d.persym) ? cur.filter(x => x !== d.persym) : [...cur, d.persym] }, { id, private: !perCfg(v).show.sym }); return true; }
+  if (d.perwish) { if (all('perreq').some(x => x.owner === v && x.data.t === d.perwish && x.data.day === todayISO())) return true; put('perreq', { t: d.perwish, at: Date.now(), day: todayISO() }); notifyPartner(() => `💝 ${T("{0} طلبات: {1}", nm(v), T(d.perwish))}`); toast(T("وصل ل{0}", nm(o))); return true; }
+  if (d.perdone) { const x = get(d.perdone); put('perreq', { done: true, doneAt: Date.now() }, { id: d.perdone }); notifyPartner(() => `❤ ${T(g(v, "{0} دار ليك: {1}", "{0} دارت ليك: {1}"), nm(v), T(x.data.t))}`); toast(T("برافو ❤")); return true; }
+  if (d.pertog) { const c = perCfg(v), [a, b] = d.pertog.split('.'); perSet(b ? { show: { [b]: !c.show[b] } } : { [a]: !c[a] }); return true; }
+  if (d.sdq) { const [id, st] = d.sdq.split('|'), x = get(id); put('sdq', { st, okAt: Date.now() }, { id }); notifyPartner(() => st === 'ok' ? `💍 ${T(g(v, "{0} حسب {1} درهم من الصداق ✓", "{0} حسبات {1} درهم من الصداق ✓"), nm(v), fmtN(x.data.a))}` : `🎁 ${T(g(v, "{0} حسب {1} درهم هدية", "{0} حسبات {1} درهم هدية"), nm(v), fmtN(x.data.a))}`); return true; }
+  if (d.act === 'sdqadd') { sheet(`<h2>💍 ${T("جزء من الصداق")}</h2><label>${T("شحال (درهم)")}<input name="a" type="number" inputmode="decimal" required></label><label>${T("التاريخ")}<input type="date" name="date" value="${todayISO()}"></label><label>${T("ملاحظة (اختيارية)")}<input name="n"></label>`,
+      f => { if (!(+f.a > 0)) return false; put('sdq', { a: +f.a, date: f.date || todayISO(), n: f.n, st: 'wait', at: Date.now() }); notifyPartner(() => `💍 ${T(g(v, "{0} عطاك {1} درهم. واش تحسبيها من الصداق؟", "{0} عطاتك {1} درهم. واش تحسبيها من الصداق؟"), nm(v), fmtN(f.a))}`); toast(T("وصل ل{0}، كتسنى تقبل", nm(o))); }, T("صيفط")); return 'stop'; }
+  if (d.act === 'donate') { donatePop(); return 'stop'; }
+  if (d.setsub !== undefined) { S.setSub = S.setSub === d.setsub ? '' : d.setsub; return true; }
+  if (d.thm) { setTheme(d.thm); return true; }
+  if (d.icon) { DB.meta.icon = d.icon; save(); splash(); return true; }
+  if (d.act === 'splash') { splash(); return 'stop'; }
+  return false;
+}
+document.addEventListener('change', e => { const t = e.target;
+  if (t.id === 's-perlen') perSet({ len: +t.value }); else if (t.id === 's-perdur') perSet({ dur: +t.value }); else if (t.id === 's-sadaq') put('settings', { sadaq: +t.value }, { id: 'settings' }); else return; render(); });
+
 function relSettingsScr() {
   const v = ME(), st = settings(), pv = profile(v), gl = goalOf();
   return `  ${PARTNER() ? llCard() : ''}
@@ -1501,7 +1664,8 @@ function relSettingsScr() {
     <div class="setrow"><span>${T("العداد يبين")}</span><select id="s-fmt">${[['y', T("العام فقط")], ['ym', T("العام والشهر")], ['ymd', T("العام والشهر والنهار")]].map(([k, l]) => `<option value="${k}" ${(st.fmt || 'ym') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="setrow"><span>${T("عيد ميلادي")}</span><input type="date" id="s-bday" value="${esc(pv.bday || '')}"></div></div>
   <div class="card"><h3>💞 ${T("حبنا")}</h3><div class="setrow"><span>${T("شحال من نقطة باش يعمر البار")}</span><select id="s-goal">${[10, 15, 20, 30, 50].map(n => `<option ${n === gl ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-    <div class="setrow"><span>🎮 ${T("فكرنا نلعبو كل")}</span><select id="s-gevery">${[[0, T("بلا تذكير")], [2, T("يومين")], [3, T("3 يام")], [4, T("4 يام")], [7, T("سيمانة")]].map(([n, l]) => `<option value="${n}" ${n === gEvery() ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>`;
+    <div class="setrow"><span>💍 ${T("الصداق")}</span><select id="s-sadaq">${[5000, 10000, 15000, 20000, 30000, 50000].map(n => `<option value="${n}" ${n === sdqTotal() ? 'selected' : ''}>${fmtN(n)}</option>`).join('')}</select></div>
+    <div class="setrow"><span>🎮 ${T("فكرنا نلعبو كل")}</span><select id="s-gevery">${[[0, T("بلا تذكير")], [2, T("يومين")], [3, T("3 يام")], [4, T("4 يام")], [7, T("سيمانة")]].map(([n, l]) => `<option value="${n}" ${n === gEvery() ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>${perSettingsCard()}`;
 }
 
 // ---------- bell (notifications + this week) ----------
@@ -1561,7 +1725,7 @@ function render() {
   fab.hidden = S.tab === 'home' || S.tab === 'play' || S.tab === 'love' || (S.tab === 'rem' && (S.remTab || 'tasks') !== 'rem' && !PARTNER()) || (['us', 'house', 'story', 'me'].includes(S.tab) && !['plan', 'money', 'sunday'].includes(S.usSec)) || (S.tab === 'gift' && !PARTNER());
 }
 function gateScreen() {
-  if (!S.user) return `<div class="gate">${langSeg()}<img class="hero-img" src="${IMG.us}" alt=""><span class="brand">Your Love</span><p class="muted">${T("التطبيق الخاص بيكم بجوج: الأيام، التذكيرات، الهدايا، الذكريات...")}</p>
+  if (!S.user) return `<div class="gate">${langSeg()}<img class="hero-img" src="${IMG.us}" alt=""><span class="brand">حب</span><p class="muted">${T("التطبيق الخاص بيكم بجوج: الأيام، التذكيرات، الهدايا، الذكريات...")}</p>
     <button class="gbtn" data-act="signin">${GLOGO} ${T("دخل بحساب Google")}</button>${S.err ? `<p class="err">${esc(S.err)}</p>` : ''}</div>`;
   return `<div class="gate"><img class="hero-img" src="${IMG.us}" alt="" style="width:140px"><p>${T("مرحبا! شكون نتا/نتي؟")}</p>
    <div class="card"><label>${T("السمية ديالك")}<input id="g-name" value="${esc((S.user.user_metadata || {}).full_name ? S.user.user_metadata.full_name.split(' ')[0] : '')}"></label>
@@ -1696,6 +1860,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.closest('.sheet') || b.closest('.lock')) return; const d = b.dataset, v = ME(), o = PARTNER();
   if (d.tab) { S.pick = null; if (d.tab === 'play') S.game = null; if (d.tab === 'us') { S.tab = S.hub || 'house'; S.usSec = ''; } else { S.tab = d.tab; if (HUB[d.tab]) { S.hub = d.tab; S.usSec = ''; } } scrollTo(0, 0); }
   else if ((window.__g = gHandle(d))) { if (window.__g === 'stop') return; }
+  else if ((window.__v3 = v3Handle(d))) { if (window.__v3 === 'stop') return; }
   else if (d.swp) { swpFly(d.swp); return; }
   else if (d.act === 'swpreset') { all('swp').filter(x => x.owner === ME()).forEach(x => del(x.id)); }
   else if (d.petopen) { petPop(d.petopen); return; }
@@ -1963,7 +2128,7 @@ async function pair(kind) {
     if (error) { S.err = /not found/.test(error.message) ? T("الكود ما كاينش، تأكد منو") : /full/.test(error.message) ? T("هاد الكود عندو جوج ديجا. ممكن دخلتي بحساب Google آخر ({0})؟ خرج ودخل بالحساب اللي كنتي داخل بيه.", S.user.email || '') : error.message; return; }
   }
   await afterLogin();
-  if (kind === 'join') notifyPartner(() => '🎉 ' + T(gender === 'f' ? "{0} دخلات لـ Your Love" : "{0} دخل لـ Your Love", name));
+  if (kind === 'join') notifyPartner(() => '🎉 ' + T(gender === 'f' ? "{0} دخلات لـ حب" : "{0} دخل لـ حب", name));
 }
 const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 async function checkPush() {
@@ -2019,4 +2184,5 @@ const startTab = (location.hash || '').slice(1);
 if (['home', 'love', 'rem', 'play', 'gift', 'mem', 'us'].includes(startTab)) S.tab = startTab;
 render();
 if (DB.meta.pin) lockScreen('check');
+splash();
 })();
