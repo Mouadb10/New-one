@@ -7,41 +7,68 @@
 //  - weekly talk day (default Sunday) 10:00 + the evening before, outing day (default Friday) 10:00
 //  - 18:00 a pet nobody fed today, 09:00 a letter to the future that opens today, 20:00 game night when due
 // push_log stops the same notification from being sent twice.
+// Also sends the planned notifications of ميقات and دين (table push_queue). Runs every minute.
 // ---- shared helpers (inlined so this file can be pasted in the Supabase dashboard) ----
-// Shared helpers: service-role client + Web Push sending (VAPID).
+// Shared helpers: service-role client + Web Push sending (VAPID). Used by حب, ميقات and دين.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import webpush from "npm:web-push@3.6.7";
 
 export const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
+// Apple rejects pushes whose VAPID subject is not a real mailto: address or https URL.
+const subj = (Deno.env.get("VAPID_SUBJECT") || "").trim();
 webpush.setVapidDetails(
-  Deno.env.get("VAPID_SUBJECT") || "mailto:admin@example.com",
+  /^mailto:[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(subj) || /^https:\/\//.test(subj) ? subj : "https://mouadb10.github.io/",
   Deno.env.get("VAPID_PUBLIC_KEY")!,
   Deno.env.get("VAPID_PRIVATE_KEY")!,
 );
 
-export async function pushTo(userIds: string[], payload: { title?: string; body: string; tag?: string; open?: string }) {
+const NAMES: Record<string, string> = { hob: "حب", miqat: "ميقات", dayn: "دين" };
+type Payload = { title?: string; body: string; tag?: string; open?: string };
+
+async function sendOne(s: { endpoint: string; sub: unknown }, data: Payload & { title: string }) {
+  try {
+    // high urgency + a TTL so Android wakes the phone and Apple delivers while the app is closed
+    await webpush.sendNotification(s.sub as webpush.PushSubscription, JSON.stringify(data), { TTL: 6 * 3600, urgency: "high" });
+    return true;
+  } catch (e) {
+    const code = (e as { statusCode?: number }).statusCode;
+    if (code === 404 || code === 410) await admin.from("push_subs").delete().eq("endpoint", s.endpoint); // phone unsubscribed
+    else console.error("push failed", code, String((e as { body?: string }).body || e).slice(0, 200));
+    return false;
+  }
+}
+
+// send to every phone of these users, for one app (default حب)
+export async function pushTo(userIds: string[], payload: Payload, app = "hob") {
   if (!userIds.length) return 0;
-  const { data: subs } = await admin.from("push_subs").select("endpoint,sub").in("user_id", userIds);
+  const { data: subs } = await admin.from("push_subs").select("endpoint,sub").in("user_id", userIds).eq("app", app);
   let sent = 0;
-  for (const s of subs || []) {
-    try {
-      await webpush.sendNotification(s.sub, JSON.stringify({ title: "Your Love", ...payload }), { TTL: 3600 });
-      sent++;
-    } catch (e) {
-      const code = (e as { statusCode?: number }).statusCode;
-      if (code === 404 || code === 410) await admin.from("push_subs").delete().eq("endpoint", s.endpoint); // phone unsubscribed
-    }
+  for (const s of subs || []) if (await sendOne(s, { ...payload, title: payload.title || NAMES[app] || "حب" })) sent++;
+  return sent;
+}
+
+// planned notifications uploaded by ميقات / دين (table push_queue): send what is due now
+export async function sendQueue() {
+  const now = new Date();
+  const { data: due } = await admin.from("push_queue").select("user_id,app,key,at,title,body,open")
+    .is("sent_at", null).lte("at", now.toISOString()).gt("at", new Date(+now - 20 * 60000).toISOString()).order("at").limit(500);
+  let sent = 0;
+  for (const q of due || []) {
+    const { data: took } = await admin.from("push_queue").update({ sent_at: now.toISOString() })
+      .match({ user_id: q.user_id, app: q.app, key: q.key, at: q.at }).is("sent_at", null).select("key");
+    if (!took || !took.length) continue; // another run already sent it
+    sent += await pushTo([q.user_id], { title: q.title, body: q.body, tag: q.key, open: q.open || "./" }, q.app);
   }
   return sent;
 }
 
 export const cors = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": "https://mouadb10.github.io",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Vary": "Origin",
 };
-
-// ---- function ----
+// ---- end of shared helpers ----
 
 const TZ = "Africa/Casablanca";
 function local(d = new Date()) {
@@ -159,13 +186,17 @@ Deno.serve(async (req) => {
       if (await once(`m:${c}:${now.day}`)) sent += await pushEach((byCouple[c] || []).map((x) => x.user_id), (t) => t.mem(pick.t), "mem-week");
     }
   }
-  // 18:00: a pet nobody fed today (no morning or evening food ticked) → both partners
+  // 18:00: a pet nobody fed today (no morning or evening food ticked) → whoever looks after the pets (settings.petWho, default her)
   if (dueNow(now, "18:00")) {
     const { data: care } = await admin.from("items").select("id").eq("kind", "pcare").like("id", `%:${now.day}:%`).eq("deleted", false);
     const fed = new Set((care || []).filter((x) => /:(am|pm)$/.test(x.id)).map((x) => x.id.split(":")[1]));
     for (const it of items || []) {
       if (it.kind !== "pet" || fed.has(it.id) || ((it.data?.off || []).includes("am") && (it.data?.off || []).includes("pm"))) continue;
-      if (await once(`pet:${it.id}:${now.day}`)) sent += await pushEach((byCouple[it.couple_id] || []).map((m) => m.user_id), (t) => t.pet(it.data?.name || ""), "pet-" + it.id);
+      const set = (items || []).find((x) => x.kind === "settings" && x.couple_id === it.couple_id)?.data || {};
+      if (set.petOn === false) continue;
+      const mem = byCouple[it.couple_id] || [], who = it.data?.carer || set.petWho || mem.find((m) => m.gender === "f")?.user_id || "both";
+      const to = who === "both" ? mem.map((m) => m.user_id) : [who];
+      if (await once(`pet:${it.id}:${now.day}`)) sent += await pushEach(to, (t) => t.pet(it.data?.name || ""), "pet-" + it.id);
     }
   }
   // 09:00: a letter to the future opens today → the person it is for
@@ -182,6 +213,8 @@ Deno.serve(async (req) => {
     const since = last ? Math.round((Date.parse(now.day) - Date.parse(last)) / 864e5) : N;
     if (since >= N && await once(`game:${it.couple_id}:${now.day}`)) sent += await pushEach((byCouple[it.couple_id] || []).map((m) => m.user_id), (t) => t.game(), "game");
   }
+  // ميقات + دين: planned notifications that are due now
+  sent += await sendQueue();
   // keep the log small
   await admin.from("push_log").delete().lt("sent_at", new Date(Date.now() - 40 * 864e5).toISOString());
   return new Response(JSON.stringify({ sent, at: now }), { headers: { "Content-Type": "application/json" } });

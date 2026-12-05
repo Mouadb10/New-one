@@ -128,7 +128,7 @@ const S = { pick: null, tab: 'home', usSec: '', giftTab: 'wish', idea: null, use
 const ME = () => CLOUD ? (S.user && S.user.id) : S.demoMe;
 const PARTNER = () => { const m = DB.members.find(x => x.user_id !== ME()); return m ? m.user_id : null; };
 const member = id => DB.members.find(x => x.user_id === id) || { name: T("الشريك"), gender: 'f' };
-const nm = id => member(id).name;
+const nm = id => String(member(id).name || '').replace(/[<>&"]/g, ''); // names show inside HTML: no markup characters
 const fem = id => member(id).gender === 'f';
 const g = (id, m, f) => fem(id) ? f : m;              // grammar by gender
 const dear = id => g(id, T("حبيبي"), T("حبيبتي"));
@@ -2145,8 +2145,20 @@ async function pair(kind) {
   if (kind === 'join') notifyPartner(() => '🎉 ' + T(gender === 'f' ? "{0} دخلات لـ حب" : "{0} دخل لـ حب", name));
 }
 const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+// save this phone's subscription on the server (works before and after the 'app' column exists)
+async function saveSub(sub) {
+  const j = sub.toJSON(), row = { endpoint: j.endpoint, user_id: S.user.id, sub: j };
+  let { error } = await sb.from('push_subs').upsert({ ...row, app: 'hob', seen_at: new Date().toISOString() }, { onConflict: 'endpoint' });
+  if (error && /app|seen_at|column/i.test(error.message || '')) ({ error } = await sb.from('push_subs').upsert(row, { onConflict: 'endpoint' }));
+  if (error) throw error;
+}
+// on every open: if notifications are allowed, make sure the server still knows this phone (self-repair)
 async function checkPush() {
-  try { const reg = await navigator.serviceWorker.ready; const s = await reg.pushManager.getSubscription(); S.pushOn = !!s && Notification.permission === 'granted'; } catch (e) { S.pushOn = false; }
+  try {
+    const reg = await navigator.serviceWorker.ready; const s = await reg.pushManager.getSubscription();
+    S.pushOn = !!s && Notification.permission === 'granted';
+    if (S.pushOn && sb && S.user) await saveSub(s).catch(() => {});
+  } catch (e) { S.pushOn = false; }
 }
 async function testPush() {
   toast('…');
@@ -2163,15 +2175,17 @@ async function testPush() {
 }
 async function enablePush() {
   if (!CLOUD) { toast(T("خدامة غير فالنسخة الحقيقية")); return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (ios && !installed) { toast(T("فالآيفون: حل حب من Safari، ضغط على ⬆️ مشاركة ← «Add to Home Screen»، حلو من الأيقونة ومن بعد شعل الإشعارات"), 10000); return; }
   if (!('PushManager' in window) || !CFG.VAPID_PUBLIC_KEY) { toast(T("هاد المتصفح ما كيدعمش الإشعارات")); return; }
   const perm = await Notification.requestPermission().catch(() => 'denied');
   if (perm !== 'granted') { toast(T("خاصك تقبل الإشعارات من الإعدادات ديال التيليفون")); return; }
   try {
     const reg = await navigator.serviceWorker.ready;
-    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(CFG.VAPID_PUBLIC_KEY) });
-    const j = sub.toJSON();
-    const { error } = await sb.from('push_subs').upsert({ endpoint: j.endpoint, user_id: S.user.id, sub: j }, { onConflict: 'endpoint' });
-    if (error) throw error;
+    // start fresh: an old subscription can be dead on the server even if the phone still has it
+    const old = await reg.pushManager.getSubscription(); if (old) await old.unsubscribe().catch(() => {});
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(CFG.VAPID_PUBLIC_KEY) });
+    await saveSub(sub);
     S.pushOn = true; toast(T("الإشعارات خدامين ✓"));
   } catch (e) { toast(T("ما خدماتش: ") + (e.message || e)); }
 }
